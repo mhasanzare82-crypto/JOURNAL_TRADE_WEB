@@ -1,4 +1,4 @@
-name: Build and Deploy Web App
+name: Build and Deploy Web App - LBank Feed Rebuild
 on:
   pull_request:
     branches: [ main ]
