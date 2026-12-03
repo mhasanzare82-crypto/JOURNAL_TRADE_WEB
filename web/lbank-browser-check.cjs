@@ -27,16 +27,27 @@ async function main() {
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
+    page.on("console", message => {
+      if (message.type() === "error") console.error("Browser console:", message.text());
+    });
     await page.goto("http://127.0.0.1:4173/lbank-probe.html");
     const result = await page.evaluate(async () => {
-      const quotes = await window.LBankFeed.fetchAll();
+      const quotes = await window.LBankFeed.fetchAll({
+        pairs: ["GOLDUSDT"],
+        timeoutMs: 20000
+      });
       return {
         count: quotes.length,
-        sample: quotes.slice(0, 5).map(q => ({ symbol: q.symbol, price: q.price, priceKind: q.priceKind }))
+        quote: quotes.find(item => item.symbol === "GOLDUSDT") || null,
+        websocket: window.LBankFeed.websocketUrl
       };
     });
-    if (!result.count) throw new Error("LBank returned no usable futures tickers.");
-    console.log("PASS: Browser-origin LBank request succeeded. " + JSON.stringify(result));
+    if (!result.quote || !(Number(result.quote.price) > 0)) {
+      throw new Error("LBank WebSocket did not return a valid GOLDUSDT futures price.");
+    }
+    console.log("PASS: Browser connected directly to LBank V3 WebSocket and received GOLDUSDT: " +
+      JSON.stringify(result));
+    await page.evaluate(() => window.LBankFeed.close());
   } finally {
     await browser.close();
     server.close();
@@ -44,7 +55,8 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error("FAIL: Browser-origin LBank request failed: " + (error && error.stack || error));
+  console.error("FAIL: Direct LBank WebSocket browser test failed: " +
+    (error && error.stack || error));
   server.close();
   process.exitCode = 1;
 });
