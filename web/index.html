@@ -76,7 +76,7 @@ async function lbankRequest(path,body){
  const url="https://openapi.lbank.com"+path;
  let response;
  try{
-  response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});
+  response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json","ex-timestamp":String(BigInt(Date.now())*1000000n)},body:JSON.stringify(body)});
  }catch(error){
   throw Error("مرحله اتصال به LBank ناموفق بود؛ احتمال خطای CORS، شبکه یا TLS. جزئیات مرورگر: "+(error?.message||String(error)));
  }
@@ -139,7 +139,7 @@ async function runMarketDiagnostics(){
   const controller=new AbortController();
   const timeout=setTimeout(()=>controller.abort(),15000);
   try{
-   response=await fetch(url,{method:"POST",mode:"cors",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({category:"linear"}),signal:controller.signal});
+   response=await fetch(url,{method:"POST",mode:"cors",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json","ex-timestamp":String(BigInt(Date.now())*1000000n)},body:JSON.stringify({category:"linear"}),signal:controller.signal});
   }catch(error){
    const detail=error?.name==="AbortError"
     ?"درخواست پس از ۱۵ ثانیه پاسخ نداد؛ احتمال کندی شبکه یا در دسترس نبودن سرور."
