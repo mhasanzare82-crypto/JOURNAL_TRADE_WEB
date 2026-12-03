@@ -55,7 +55,7 @@ for (const required of [
   "تبدیل JSON",
   "کد داخلی API",
   "استخراج نمادها و قیمت‌ها",
-  "نمایش در جدول",
+  "نتیجه دریافت قیمت",
   "AbortController",
   "tickers-full"
 ]) {
