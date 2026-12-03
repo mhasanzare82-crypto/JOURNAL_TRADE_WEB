@@ -13,9 +13,9 @@ for (const required of [
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
   "localStorage", "getLbank", "getBiQuote", "lbankRequest",
-  "https://lbkperp.lbank.com", "/cfd/openApi/v1/pub/marketData?productGroup=SwapU",
-  'method: "GET"', "row.lastPrice", "row.markedPrice",
-  "https://openapi.lbank.com", "ex-timestamp", "TIMEOUT_MS = 20000",
+  "wss://openapi.lbank.com/wss/openapi/public", 't: "tick"', 'ch: "linear"',
+  "GOLDUSDT", "SILVERUSDT", "data.p", "data.m",
+  "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "effectiveRefreshMs", "scheduleRefresh",
   "intervalMessage", 'min="1"', 'max="3600"'
 ]) {
@@ -27,7 +27,7 @@ if (!html.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
 if (html.includes("getBybit") || html.includes("bybit.com") || html.includes("Bybit Perpetual")) {
   throw new Error("Bybit integration must not be added.");
 }
-for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "wss://openapi.lbank.com"]) {
+for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "wss://lbkperpws.lbank.com/ws"]) {
   if (all.includes(legacy)) throw new Error("Unexpected legacy LBank WebSocket code: " + legacy);
 }
 if (html.includes("PRICE_REFRESH_MS") || html.includes("setInterval(refresh,5000)")) {
