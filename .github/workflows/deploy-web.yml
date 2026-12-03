@@ -41,6 +41,10 @@ jobs:
       contents: read
       pages: write
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Verify deployment directory
+        run: test -s web/index.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload web application
