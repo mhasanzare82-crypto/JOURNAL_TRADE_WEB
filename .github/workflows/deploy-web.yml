@@ -34,10 +34,14 @@ jobs:
       - name: Verify static entry point
         run: test -s web/index.html
       - name: Install Chromium browser test dependency
+        if: vars.LBANK_PROXY_URL != ''
         run: |
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-      - name: Test LBank live ticker request from a real browser origin
+      - name: Test LBank live ticker request through Cloudflare from a real browser
+        if: vars.LBANK_PROXY_URL != ''
+        env:
+          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
         run: node web/lbank-browser-check.mjs
 
   upload:
