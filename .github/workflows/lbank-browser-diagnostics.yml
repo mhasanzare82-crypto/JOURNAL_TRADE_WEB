@@ -19,9 +19,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: lbank-browser-diagnostics
-  cancel-in-progress: true
 
 jobs:
   browser-diagnostics:
