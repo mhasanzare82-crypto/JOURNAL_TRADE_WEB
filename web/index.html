@@ -53,7 +53,7 @@ const PRICE_REFRESH_MS=5000,KEY="journalTrade.web.v1",S={trades:[],quotes:[],set
 const $=id=>document.getElementById(id),num=v=>{const x=Number(String(v??"").replace(/,/g,""));return Number.isFinite(x)?x:0},fmt=(v,d=4)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:d}):"—",esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),norm=s=>String(s||"").toUpperCase().replace(/\.P$/,"").replace(/[\s/_-]/g,"").replace(/[^A-Z0-9]/g,""),now=()=>new Date().toISOString(),dir=s=>s==="فروش"?-1:1;
 function persist(){localStorage.setItem(KEY,JSON.stringify({version:1,trades:S.trades,quotes:S.quotes,settings:S.settings,goals:S.goals,updatedAt:now()}))}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.trades))S.trades=x.trades;if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);S.settings=Object.assign(S.settings,x.settings||{});S.goals=Object.assign(S.goals,x.goals||{})}catch(e){console.warn(e)}}
-function quote(symbol){return S.quotes.filter(q=>norm(q.symbol)===norm(symbol)&&q.price>0).sort((a,b)=>(a.source==="LBank Perpetual"?0:1)-(b.source==="LBank Perpetual"?0:1))[0]}
+function quote(symbol){return S.quotes.filter(q=>norm(q.symbol)===norm(symbol)&&q.price>0).sort((a,b)=>(Number(fresh(b))-Number(fresh(a)))||((a.source==="LBank Perpetual"?0:1)-(b.source==="LBank Perpetual"?0:1)))[0]}
 function fresh(q){return !!q&&Date.now()-new Date(q.updatedAt).getTime()<=30000}
 function gross(t,p){return (p-num(t.entryPrice))*num(t.quantity)*dir(t.side)}
 function fees(t){return num(t.entryFee)+num(t.exitFee)+num(t.fundingFees)}
