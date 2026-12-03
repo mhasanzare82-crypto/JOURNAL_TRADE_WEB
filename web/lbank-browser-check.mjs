@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import { chromium } from "playwright";
 
 const html = await readFile(new URL("./index.html", import.meta.url));
+const proxyUrl = process.env.LBANK_PROXY_URL;
+if (!proxyUrl) throw new Error("Set repository variable LBANK_PROXY_URL to the deployed Cloudflare Worker URL.");
 const server = http.createServer((request, response) => {
   if (request.url !== "/") {
     response.writeHead(404).end("Not found");
@@ -30,12 +32,11 @@ try {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 25000);
     try {
-      const response = await fetch("https://openapi.lbank.com/api/v3/market/tickers-full", {
+      const response = await fetch(proxyUrl.replace(/\\/+$/, "") + "/api/v3/market/tickers-full", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Accept": "application/json",
-          "ex-timestamp": String(Date.now()) + "000000"
+          "Accept": "application/json"
         },
         body: JSON.stringify({ category: "linear" }),
         signal: controller.signal
