@@ -16,7 +16,7 @@
 <div class="grid four" style="margin-top:12px"><div class="panel"><span class="muted">معاملات باز</span><div id="sOpen" class="metric">۰</div></div><div class="panel"><span class="muted">معاملات بسته</span><div id="sClosed" class="metric">۰</div></div><div class="panel"><span class="muted">سود/زیان شناور</span><div id="sFloat" class="metric">۰</div></div><div class="panel"><span class="muted">سود/زیان تحقق‌یافته</span><div id="sReal" class="metric">۰</div></div></div>
 
 </section>
-<section id="marketPrices" class="page"><div class="panel" style="margin-top:12px"><div class="row"><h3>قیمت‌های بازار</h3><input id="search" placeholder="جست‌وجوی نماد یا منبع…" style="max-width:300px"></div><div class="tablewrap"><table><thead><tr><th>نماد</th><th>توضیحات</th><th>منبع</th><th>قیمت</th><th>واحد</th><th>وضعیت</th><th>آخرین به‌روزرسانی</th></tr></thead><tbody id="quotes"><tr><td colspan="7" class="empty">در حال دریافت قیمت‌ها…</td></tr></tbody></table></div><div id="quoteCount" class="muted small"></div><div class="row" style="margin-top:14px"><strong>آزمایش عیب‌یابی دریافت قیمت</strong><button id="runMarketDiagnostics" class="ghost" type="button">اجرای تست‌های اتصال و داده</button></div><div id="marketDiagnostics" class="small" aria-live="polite" style="margin-top:8px;color:var(--m)">برای بررسی مرحله‌به‌مرحله APIها، دکمه آزمایش را بزن.</div></div></section>
+<section id="marketPrices" class="page"><div class="panel" style="margin-top:12px"><div class="row"><h3>قیمت‌های بازار</h3><input id="search" placeholder="جست‌وجوی نماد یا منبع…" style="max-width:300px"></div><div class="tablewrap"><table><thead><tr><th>نماد</th><th>توضیحات</th><th>منبع</th><th>قیمت</th><th>واحد</th><th>وضعیت</th><th>آخرین به‌روزرسانی</th></tr></thead><tbody id="quotes"><tr><td colspan="7" class="empty">در حال دریافت قیمت‌ها…</td></tr></tbody></table></div><div id="quoteCount" class="muted small"></div><div class="row" style="margin-top:14px"><strong>آزمایش اتصال LBank</strong><button id="runMarketDiagnostics" class="primary" type="button">شروع آزمایش</button></div><div id="marketDiagnostics" class="small" aria-live="polite" style="margin-top:8px;color:var(--m)">برای بررسی دریافت قیمت از LBank، فقط دکمه «شروع آزمایش» را بزن و نتیجه را برای پشتیبانی بفرست.</div></div></section>
 <section id="open" class="page"><div class="row" style="margin-bottom:12px"><button id="new" class="primary">+ ثبت معامله جدید</button><span id="openCount" class="muted small"></span></div><div id="tradeList" class="grid two"></div>
 <div id="tradeForm" class="panel hidden"><div class="row"><h2>ثبت معامله جدید</h2><button id="cancel" class="ghost">بازگشت</button></div>
 <div class="form">
@@ -125,7 +125,7 @@ async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
  button.disabled=true;button.textContent="در حال آزمایش…";
- host.textContent="آزمایش مستقیم LBank شروع شد؛ ممکن است تا ۱۵ ثانیه طول بکشد.";
+ host.textContent="در حال بررسی اتصال مستقیم به LBank؛ لطفاً تا ۱۵ ثانیه صبر کن.";
  const results=[],add=(name,ok,detail)=>results.push({name,ok,detail});
  let quotes=[];
  try{
@@ -189,24 +189,15 @@ async function runMarketDiagnostics(){
    throw Error("قیمت معتبر در رکوردهای دریافتی وجود ندارد.");
   }
   add("۸. استخراج نمادها و قیمت‌ها",true,quotes.length+" قیمت معتبر استخراج شد. نمونه: "+quotes.slice(0,5).map(q=>q.symbol+" = "+q.price).join(" ؛ "));
-  const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
-  quotes.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
-  S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
-  S.lbankSymbols=quotes.map(q=>q.symbol);
-  S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError="";
-  try{
-   renderQuotes();
-   const rendered=$("quotes").querySelectorAll("tr").length;
-   add("۹. نمایش در جدول",rendered>0,"قیمت‌ها به حافظه برنامه اضافه شدند؛ تعداد ردیف‌های جدول: "+rendered+".");
-   persist();
-  }catch(error){add("۹. نمایش در جدول",false,error?.message||String(error))}
+  add("۹. نتیجه دریافت قیمت",true,quotes.length+" نماد با قیمت معتبر از LBank دریافت شد. نمونه: "+quotes.slice(0,5).map(q=>q.symbol+" = "+q.price).join(" ؛ "));
+
  }catch(error){
   if(!results.some(r=>r.name==="۳. اتصال مرورگر به LBank"&&!r.ok)&&!results.some(r=>r.name==="۵. وضعیت HTTP"&&!r.ok)&&!results.some(r=>r.name==="۶. تبدیل JSON"&&!r.ok)&&!results.some(r=>r.name==="۷. کد داخلی API"&&!r.ok)&&!results.some(r=>r.name==="۸. استخراج نمادها و قیمت‌ها"&&!r.ok)){
    add("نتیجه آزمایش",false,error?.message||String(error));
   }
  }
  host.innerHTML=results.map(r=>"<div style='padding:7px 0;border-bottom:1px solid var(--line)'><b style='color:"+(r.ok?"var(--g)":"var(--r)")+"'>"+(r.ok?"✓ ":"✕ ")+esc(r.name)+"</b><div style='overflow-wrap:anywhere'>"+esc(r.detail)+"</div></div>").join("");
- button.disabled=false;button.textContent="اجرای دوباره تست‌ها";
+ button.disabled=false;button.textContent="تکرار آزمایش";
 }
 async function getBiQuote(){
  const activeResponse=await fetch("https://biquote.io/api/active",{headers:{"Accept":"application/json"}});
