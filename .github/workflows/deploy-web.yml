@@ -31,6 +31,8 @@ jobs:
           node-version: 22
       - name: Validate web application JavaScript
         run: node web/check.js
+      - name: Test LBank futures feed parser and request contract
+        run: node web/lbank-feed.test.js
       - name: Verify static entry point
         run: test -s web/index.html
 
