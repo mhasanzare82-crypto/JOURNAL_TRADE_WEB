@@ -1,7 +1,7 @@
 const fs = require("node:fs");
 const vm = require("node:vm");
 const html = fs.readFileSync("web/index.html", "utf8");
-const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 if (scripts.length !== 1) throw new Error("Expected exactly one inline application script.");
 new vm.Script(scripts[0][1], { filename: "web/index.html" });
 
@@ -23,8 +23,8 @@ for (const required of [
 ]) {
   if (!html.includes(required)) throw new Error("Missing required web feature marker: " + required);
 }
-if (/lbank|LBank|LBANK|openapi\\.lbank|runtime-config/i.test(html)) {
-  throw new Error("LBank-specific code or configuration remains in the web application.");
+if (/lbank|LBank|LBANK|openapi\.lbank|runtime-config/i.test(html)) {
+  throw new Error("Removed exchange-specific code or configuration remains in the web application.");
 }
 if (html.includes("getBybit") || html.includes("bybit.com") || html.includes("Bybit Perpetual")) {
   throw new Error("Bybit integration must be removed from the web application.");
