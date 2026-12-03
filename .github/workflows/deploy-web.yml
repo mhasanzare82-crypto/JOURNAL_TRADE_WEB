@@ -1,4 +1,4 @@
-name: Build and Deploy Web App
+name: Build and Deploy Web App - LBank Feed Rebuild
 on:
   pull_request:
     branches: [ main ]
@@ -16,7 +16,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pages
+  group: pages-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -31,10 +31,19 @@ jobs:
           node-version: 22
       - name: Validate web application JavaScript
         run: node web/check.js
+      - name: Test LBank futures WebSocket ticker parser and REST chart request
+        run: node web/lbank-feed.test.js
+      - name: Install Chromium browser test dependency
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Test LBank live request from a real browser origin
+        run: node web/lbank-browser-check.cjs
       - name: Verify static entry point
         run: test -s web/index.html
 
   upload:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validate
     runs-on: ubuntu-latest
     permissions:
@@ -53,6 +62,7 @@ jobs:
           path: web
 
   deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: upload
     runs-on: ubuntu-latest
     permissions:
