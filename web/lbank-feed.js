@@ -1,40 +1,39 @@
 (function (root) {
   "use strict";
 
-  const BASE_URL = "https://openapi.lbank.com";
-  const TIMEOUT_MS = 25000;
-
-  function makeTimestamp(nowMs) {
-    return (BigInt(Math.trunc(nowMs)) * 1000000n).toString();
-  }
+  // Public legacy futures market-data endpoint. GET keeps this browser request
+  // simple, matching the direct-fetch pattern used by the BiQuote feed.
+  const BASE_URL = "https://lbkperp.lbank.com";
+  const MARKET_PATH = "/cfd/openApi/v1/pub/marketData?productGroup=SwapU";
+  const TIMEOUT_MS = 20000;
 
   function rowsFrom(payload) {
-    const rows = payload && payload.data && payload.data.list;
-    if (!Array.isArray(rows)) {
-      throw new TypeError("ساختار پاسخ LBank معتبر نیست؛ data.list وجود ندارد.");
-    }
-    return rows;
+    if (Array.isArray(payload)) return payload;
+    if (Array.isArray(payload && payload.data)) return payload.data;
+    if (Array.isArray(payload && payload.data && payload.data.list)) return payload.data.list;
+    if (payload && payload.data && typeof payload.data === "object" &&
+        Array.isArray(payload.data.list)) return payload.data.list;
+    throw new TypeError("ساختار پاسخ بازار قراردادهای LBank معتبر نیست.");
   }
 
   function parseTickers(payload, receivedAtMs) {
-    if (!payload || Number(payload.code) !== 200) {
-      throw new Error("LBank API: " + String(payload && (payload.message || payload.msg || payload.code)));
+    if (payload && payload.success === false) {
+      throw new Error("LBank API: " + String(payload.msg || payload.error_code || "درخواست ناموفق بود"));
     }
+
     const receivedAt = new Date(receivedAtMs).toISOString();
     return rowsFrom(payload).map(function (row) {
       if (!row || typeof row !== "object") return null;
-      const symbol = String(row.s || "").trim().toUpperCase();
-      if (!symbol.endsWith("USDT")) return null;
 
-      const last = Number(row.c);
-      const mark = Number(row.m);
+      const symbol = String(row.symbol || "").trim().toUpperCase();
+      if (!symbol || !symbol.endsWith("USDT")) return null;
+
+      const last = Number(row.lastPrice);
+      const mark = Number(row.markedPrice);
       const price = Number.isFinite(last) && last > 0 ? last :
         (Number.isFinite(mark) && mark > 0 ? mark : 0);
-      if (!symbol || !(price > 0)) return null;
+      if (!(price > 0)) return null;
 
-      const timestamp = Number(row.t);
-      const validTimestamp = Number.isFinite(timestamp) && timestamp > 0;
-      const updatedAt = validTimestamp ? new Date(timestamp).toISOString() : receivedAt;
       return {
         symbol: symbol,
         description: symbol + " · LBank Perpetual",
@@ -42,7 +41,7 @@
         price: price,
         priceKind: Number.isFinite(last) && last > 0 ? "Last Price" : "Mark Price",
         currency: "USDT",
-        updatedAt: updatedAt,
+        updatedAt: receivedAt,
         receivedAt: receivedAt,
         status: "Live",
         markPrice: Number.isFinite(mark) && mark > 0 ? mark : null
@@ -50,31 +49,27 @@
     }).filter(Boolean);
   }
 
-  async function request(path, body, options) {
+  async function fetchAll(options) {
     const config = options || {};
     const fetchImpl = config.fetchImpl || root.fetch.bind(root);
     const now = config.now || Date.now;
     const timeoutMs = config.timeoutMs || TIMEOUT_MS;
     const controller = new AbortController();
     const timer = setTimeout(function () { controller.abort(); }, timeoutMs);
-    let response;
 
+    let response;
     try {
-      response = await fetchImpl(BASE_URL + path, {
-        method: "POST",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-          "ex-timestamp": makeTimestamp(now())
-        },
-        body: JSON.stringify(body || {}),
-        signal: controller.signal
+      response = await fetchImpl(BASE_URL + MARKET_PATH, {
+        method: "GET",
+        headers: { "Accept": "application/json" },
+        signal: controller.signal,
+        mode: "cors"
       });
     } catch (error) {
       if (error && error.name === "AbortError") {
-        throw new Error("درخواست LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
+        throw new Error("درخواست مستقیم LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
       }
-      throw new Error("ارتباط مستقیم با LBank برقرار نشد (شبکه یا CORS): " +
+      throw new Error("اتصال مستقیم مرورگر به LBank برقرار نشد: " +
         String(error && error.message || error));
     } finally {
       clearTimeout(timer);
@@ -83,31 +78,23 @@
     if (!response || !response.ok) {
       throw new Error("LBank HTTP " + (response ? response.status : "بدون پاسخ"));
     }
+
     let payload;
     try {
       payload = await response.json();
     } catch (error) {
       throw new Error("پاسخ LBank JSON معتبر نیست: " + String(error && error.message || error));
     }
-    if (!payload || Number(payload.code) !== 200) {
-      throw new Error("LBank API خطا داد: " + String(payload && (payload.message || payload.msg || payload.code)));
-    }
-    return payload;
-  }
 
-  async function fetchAll(options) {
-    const config = options || {};
-    const now = config.now || Date.now;
-    const payload = await request("/api/v3/market/tickers-full", { category: "linear" }, config);
     const quotes = parseTickers(payload, now());
-    if (!quotes.length) throw new Error("LBank هیچ قیمت معتبر USDT Perpetual برنگرداند.");
+    if (!quotes.length) {
+      throw new Error("LBank هیچ قیمت معتبر USDT Perpetual برنگرداند.");
+    }
     return quotes;
   }
 
   root.LBankFeed = Object.freeze({
-    request: request,
     fetchAll: fetchAll,
-    parseTickers: parseTickers,
-    makeTimestamp: makeTimestamp
+    parseTickers: parseTickers
   });
 })(typeof window !== "undefined" ? window : globalThis);
