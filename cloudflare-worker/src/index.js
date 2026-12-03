@@ -53,7 +53,7 @@ export default {
         headers: {
           "Content-Type": "application/json",
           "Accept": "application/json",
-          "ex-timestamp": String(Date.now() * 1000000)
+          "ex-timestamp": String(BigInt(Date.now()) * 1000000n)
         },
         body: JSON.stringify(body),
         signal: AbortSignal.timeout(12000)
