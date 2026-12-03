@@ -91,9 +91,9 @@ async function runMarketDiagnostics(){
  host.textContent="آزمایش‌ها شروع شدند؛ لطفاً صفحه را نبند.";
  const results=[],add=(name,ok,detail)=>results.push({name,ok,detail});
  try{
-  const fixture=lbankList({code:200,data:{list:[{s:"TESTUSDT",c:"123.45",m:"123.40",t:String(Date.now())}]}});
-  const ok=fixture.length===1&&fixture[0].s==="TESTUSDT"&&num(fixture[0].c)===123.45;
-  add("تست داخلی ساختار پاسخ LBank",ok,ok?"ساختار data.list و فیلدهای s/c/t قابل‌خواندن است.":"استخراج فهرست یا فیلدهای نمونه با قرارداد مورد انتظار سازگار نیست.");
+  const fixture=lbankList([{symbol:"TESTUSDT",lastPrice:"123.45",markedPrice:"123.40"}]);
+  const ok=fixture.length===1&&fixture[0].symbol==="TESTUSDT"&&num(fixture[0].lastPrice)===123.45;
+  add("تست داخلی ساختار پاسخ LBank",ok,ok?"ساختار فهرست قرارداد و فیلدهای symbol/lastPrice/markedPrice قابل‌خواندن است.":"استخراج فهرست یا فیلدهای نمونه با قرارداد مورد انتظار سازگار نیست.");
  }catch(error){add("تست داخلی ساختار پاسخ LBank",false,error.message||String(error))}
  const [lbank,biquote]=await Promise.allSettled([getLbank(),getBiQuote()]);
  if(lbank.status==="fulfilled"){
