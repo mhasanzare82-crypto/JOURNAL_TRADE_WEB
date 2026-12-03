@@ -18,7 +18,7 @@ async function main() {
   try {
     const response = await fetch(API, {
       method: "POST",
-      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      headers: { "Content-Type": "application/json", "Accept": "application/json", "ex-timestamp": String(BigInt(Date.now()) * 1000000n) },
       body: JSON.stringify({ category: "linear" }),
       signal: AbortSignal.timeout(15000)
     });
@@ -40,18 +40,16 @@ async function main() {
     const page = await browser.newPage();
     const network = [];
     page.on("request", req => {
-      if (req.url().includes("openapi.lbank.com")) network.push({
-        type: "request", method: req.method(), url: req.url()
-      });
+      if (req.url().includes("lbank.com")) network.push({ type: "request", method: req.method(), url: req.url(), headers: req.headers() });
     });
     page.on("requestfailed", req => {
-      if (req.url().includes("openapi.lbank.com")) network.push({
+      if (req.url().includes("lbank.com")) network.push({
         type: "requestfailed", method: req.method(), url: req.url(),
         error: req.failure()?.errorText || "unknown"
       });
     });
     page.on("response", async res => {
-      if (res.url().includes("openapi.lbank.com")) {
+      if (res.url().includes("lbank.com")) {
         let headers = {};
         try { headers = await res.allHeaders(); } catch {}
         network.push({
@@ -83,7 +81,7 @@ async function main() {
         try {
           const res = await fetch(url, {
             method: "POST", mode: "cors", cache: "no-store",
-            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            headers: { "Content-Type": "application/json", "Accept": "application/json", "ex-timestamp": String(BigInt(Date.now()) * 1000000n) },
             body: JSON.stringify({ category: "linear" }), signal: controller.signal
           });
           const body = await res.text();
@@ -135,6 +133,7 @@ async function main() {
     }
 
     // Verify that the diagnostic control is wired to the same live browser request.
+    await page.locator('#nav button[data-page="marketPrices"]').click();
     const button = page.locator("#runMarketDiagnostics");
     const hasButton = await button.count();
     add("9. وجود دکمه عیب‌یابی در رابط", hasButton === 1,
@@ -144,7 +143,7 @@ async function main() {
       await page.waitForFunction(() => {
         const el = document.querySelector("#marketDiagnostics");
         return el && !el.textContent.includes("در حال بررسی");
-      }, { timeout: 22000 }).catch(() => {});
+      }, null, { timeout: 22000 }).catch(() => {});
       const uiText = await page.locator("#marketDiagnostics").innerText().catch(() => "");
       add("10. اجرای دکمه عیب‌یابی و نمایش نتیجه", uiText.length > 20 && !uiText.includes("در حال بررسی"),
         uiText.slice(0, 4500));
@@ -159,7 +158,7 @@ async function main() {
     createdAt: new Date().toISOString(),
     testedUrl: "http://127.0.0.1:4173/",
     apiUrl: API,
-    note: "Browser test runs the branch's actual web/index.html from a local HTTP origin. This tests browser CORS behavior, but the origin is not the deployed GitHub Pages domain.",
+    note: "Browser test runs the branch web/index.html from a local HTTP origin and includes documented ex-timestamp. The origin is not the deployed GitHub Pages domain.",
     results
   };
   fs.mkdirSync("test-results", { recursive: true });
