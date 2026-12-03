@@ -17,6 +17,9 @@ for (const required of [
   "getLbank",
   "getBiQuote",
   "lbankRequest",
+  "lbankProxyUrl",
+  "const url=proxy+path;",
+  "آدرس واسط LBank",
   "/api/v3/market/tickers-full",
   "/api/v3/market/symbols",
   "/api/v3/market/kline",
@@ -41,7 +44,8 @@ for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "
 }
 if (html.includes("PRICE_REFRESH_MS") || html.includes("setInterval(refresh,5000)")) throw new Error("Fixed refresh interval remains instead of the user setting.");
 if (!html.includes("scheduleRefresh();persist()")) throw new Error("Changing the refresh interval must persist and reschedule polling.");
-console.log("Web application syntax, LBank REST integration, and configurable refresh interval checks passed.");
+if (html.includes("https://openapi.lbank.com"+String.fromCharCode(34)+"+path")) throw new Error("Browser must not call LBank directly; route through the Cloudflare Worker.");
+console.log("Web application syntax, Cloudflare proxy integration, LBank REST routes, and configurable refresh interval checks passed.");
 
 for (const required of [
   'id="runMarketDiagnostics"',
