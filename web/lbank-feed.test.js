@@ -26,7 +26,8 @@ async function main() {
   const quotes = await feed.fetchAll({ fetchImpl: mockFetch, now: () => 1700000000123, timeoutMs: 1000 });
   assert.equal(captured.url, "https://lbkperp.lbank.com/cfd/openApi/v1/pub/marketData?productGroup=SwapU");
   assert.equal(captured.options.method, "GET");
-  assert.deepEqual(captured.options.headers, { Accept: "application/json" });
+  assert.equal(captured.options.headers.Accept, "application/json");
+  assert.equal(Object.keys(captured.options.headers).length, 1);
   assert.equal(captured.options.body, undefined);
   assert.equal(quotes.length, 2);
   assert.equal(quotes[0].symbol, "BTCUSDT");
