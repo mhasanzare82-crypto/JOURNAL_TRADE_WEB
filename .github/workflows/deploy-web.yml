@@ -1,5 +1,10 @@
 name: Build and Deploy Web App
 on:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'web/**'
+      - '.github/workflows/deploy-web.yml'
   push:
     branches: [ main ]
     paths:
