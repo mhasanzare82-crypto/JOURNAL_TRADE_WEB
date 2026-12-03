@@ -46,15 +46,18 @@ console.log("Web application syntax, LBank REST integration, and configurable re
 for (const required of [
   'id="runMarketDiagnostics"',
   'id="marketDiagnostics"',
-  "runMarketDiagnostics",
-  "مرحله اتصال به LBank ناموفق بود",
-  "احتمال خطای CORS",
-  "مرحله HTTP ناموفق بود",
-  "مرحله JSON ناموفق بود",
-  "مرحله کد API ناموفق بود",
-  "تست داخلی ساختار پاسخ LBank",
-  "اتصال و دریافت BiQuote",
-  "استخراج و نمایش در جدول"
+  "async function runMarketDiagnostics",
+  "تست داخلی پردازش داده",
+  "مشخصات درخواست",
+  "اتصال مرورگر به LBank",
+  "پاسخ OPTIONS",
+  "وضعیت HTTP",
+  "تبدیل JSON",
+  "کد داخلی API",
+  "استخراج نمادها و قیمت‌ها",
+  "نمایش در جدول",
+  "AbortController",
+  "tickers-full"
 ]) {
-  if (!html.includes(required)) throw new Error("Missing market diagnostic check: " + required);
+  if (!html.includes(required)) throw new Error("Missing staged LBank diagnostic check: " + required);
 }
