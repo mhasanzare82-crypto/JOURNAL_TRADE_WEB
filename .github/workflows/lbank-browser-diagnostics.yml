@@ -1,0 +1,60 @@
+name: LBank Multi-Stage Browser Diagnostics
+
+on:
+  push:
+    branches:
+      - diagnostics/lbank-connection-test
+    paths:
+      - 'web/**'
+      - 'tests/**'
+      - '.github/workflows/lbank-browser-diagnostics.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'web/**'
+      - 'tests/**'
+      - '.github/workflows/lbank-browser-diagnostics.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lbank-browser-diagnostics
+  cancel-in-progress: true
+
+jobs:
+  browser-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Chromium test runner
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Serve the actual web application
+        run: |
+          python3 -m http.server 4173 --directory web > /tmp/journal-web-server.log 2>&1 &
+          for i in $(seq 1 20); do
+            if curl --silent --fail http://127.0.0.1:4173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/journal-web-server.log
+          exit 1
+      - name: Run multi-stage LBank browser diagnostics
+        id: diagnostics
+        run: node tests/lbank-browser-diagnostics.cjs
+      - name: Upload diagnostic report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lbank-browser-diagnostics
+          path: test-results/lbank-browser-diagnostics.json
+          if-no-files-found: warn
+          retention-days: 14
