@@ -4,7 +4,7 @@ const vm = require("node:vm");
 
 const source = fs.readFileSync("web/lbank-feed.js", "utf8");
 const sandbox = {
-  window: {},
+  window: { setTimeout, clearTimeout, setInterval, clearInterval },
   AbortController,
   setTimeout,
   clearTimeout,
@@ -97,7 +97,7 @@ async function main() {
   }, 1700000000123);
   assert.equal(fallback[0].price, 31.25);
   assert.equal(fallback[0].priceKind, "Mark Price");
-  assert.deepEqual(feed.parseTickerMessage({ data: { s: "BTCUSDT", p: "0", m: "0" } }, 1), []);
+  assert.equal(feed.parseTickerMessage({ data: { s: "BTCUSDT", p: "0", m: "0" } }, 1).length, 0);
 
   feed.close();
   console.log("PASS: direct LBank V3 futures WebSocket subscription, live ticker parsing, mark-price fallback, and preserved chart REST request.");
