@@ -104,14 +104,36 @@ async function main() {
         "؛ جزئیات preflight/درخواست در گزارش شبکه ثبت شده است.");
     }
 
-    const preflight = network.filter(x => x.method === "OPTIONS" || x.type === "response" && x.url.includes("openapi.lbank.com"));
-    const hasOptions = network.some(x => x.method === "OPTIONS");
-    const optionsResponse = network.find(x => x.type === "response" && x.url.includes("openapi.lbank.com") && x.status);
-    add("6. بررسی پیش‌درخواست و سرآیندهای CORS", browserFetch?.fetchOk === true ||
-      (!!optionsResponse && optionsResponse.status >= 200 && optionsResponse.status < 300),
-      "درخواست OPTIONS مشاهده شد: " + (hasOptions ? "بله" : "خیر/درخواست preflight ثبت نشد") +
-      "؛ پاسخ/سرآیندهای قابل مشاهده: " + JSON.stringify(preflight).slice(0, 1800),
-      { network });
+    let preflightResult = null;
+    try {
+      const preflightResponse = await fetch(API, {
+        method: "OPTIONS",
+        headers: {
+          "Origin": "http://127.0.0.1:4173",
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "content-type,ex-timestamp"
+        },
+        signal: AbortSignal.timeout(10000)
+      });
+      const h = Object.fromEntries(preflightResponse.headers.entries());
+      preflightResult = {
+        status: preflightResponse.status,
+        allowOrigin: h["access-control-allow-origin"] || null,
+        allowMethods: h["access-control-allow-methods"] || null,
+        allowHeaders: h["access-control-allow-headers"] || null,
+        body: (await preflightResponse.text()).slice(0, 500)
+      };
+    } catch (e) {
+      preflightResult = { error: (e.name || "Error") + ": " + e.message };
+    }
+    const preflightOk = !!preflightResult && !preflightResult.error &&
+      (preflightResult.allowOrigin === "*" || preflightResult.allowOrigin === "http://127.0.0.1:4173") &&
+      String(preflightResult.allowMethods || "").toUpperCase().includes("POST") &&
+      String(preflightResult.allowHeaders || "").toLowerCase().includes("ex-timestamp");
+    add("6. بررسی مستقل پاسخ OPTIONS و مجوز CORS", preflightOk,
+      "پاسخ پیش‌درخواست: " + JSON.stringify(preflightResult) +
+      "؛ رویدادهای مرورگر: " + JSON.stringify(network).slice(0, 1800),
+      { preflight: preflightResult, network });
 
     if (browserFetch?.fetchOk && browserFetch.json) {
       const json = browserFetch.json;
