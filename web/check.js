@@ -17,9 +17,9 @@ for (const required of [
   "getLbank",
   "getBiQuote",
   "lbankRequest",
-  "lbankTimestampNs",
-  '"ex-timestamp":timestampNs',
-  'String(Date.now())+"000000"',
+  'window.LBANK_PROXY_URL',
+  'const proxyBase=String(window.LBANK_PROXY_URL||"")',
+  'const url=proxyBase+path',
   'row.s',
   'row.c',
   'row.m',
@@ -48,7 +48,7 @@ for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "
 }
 if (html.includes("PRICE_REFRESH_MS") || html.includes("setInterval(refresh,5000)")) throw new Error("Fixed refresh interval remains instead of the user setting.");
 if (!html.includes("scheduleRefresh();persist()")) throw new Error("Changing the refresh interval must persist and reschedule polling.");
-console.log("Web application syntax, LBank REST integration, and configurable refresh interval checks passed.");
+console.log("Web application syntax, Cloudflare-proxied LBank REST integration, and configurable refresh interval checks passed.");
 
 for (const required of [
   'id="runMarketDiagnostics"',
