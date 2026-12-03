@@ -72,13 +72,33 @@ function lbankList(response){
  if(Array.isArray(response?.list))return response.list;
  return [];
 }
+function lbankTimestampNs(){
+ // The native Signal Trade client sends microsecondsSinceEpoch * 1000.
+ // Appending six zeroes to the millisecond epoch keeps the nanosecond unit exact.
+ return String(Date.now())+"000000";
+}
 async function lbankRequest(path,body){
  const url="https://openapi.lbank.com"+path;
+ const timestampNs=lbankTimestampNs();
+ const controller=new AbortController();
+ const timeoutId=setTimeout(()=>controller.abort(),25000);
  let response;
  try{
-  response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});
+  response=await fetch(url,{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "Accept":"application/json",
+    "ex-timestamp":timestampNs
+   },
+   body:JSON.stringify(body),
+   signal:controller.signal
+  });
  }catch(error){
-  throw Error("مرحله اتصال به LBank ناموفق بود؛ احتمال خطای CORS، شبکه یا TLS. جزئیات مرورگر: "+(error?.message||String(error)));
+  const detail=error?.name==="AbortError"?"مهلت ۲۵ ثانیه‌ای درخواست تمام شد":(error?.message||String(error));
+  throw Error("مرحله اتصال به LBank ناموفق بود؛ احتمال خطای CORS، شبکه یا TLS. جزئیات مرورگر: "+detail);
+ }finally{
+  clearTimeout(timeoutId);
  }
  let raw="";
  try{raw=await response.text()}catch(error){throw Error("مرحله خواندن پاسخ LBank ناموفق بود: "+(error?.message||error))}
@@ -95,26 +115,27 @@ async function getLbank(){
  if(!rows.length)throw Error("فهرست قیمت‌های فیوچرز LBank خالی است");
  const receivedAt=now();
  const quotes=rows.map(row=>{
-  const symbol=String(row.s??row.symbol??"").trim().toUpperCase();
-  const last=num(row.c??row.lastPrice);
-  const mark=num(row.m??row.markPrice);
-  const price=last>0?last:mark;
-  if(!symbol||!(price>0))return null;
-  const timestamp=num(row.t??row.ts);
+  const symbol=String(row.s??"").trim().toUpperCase();
+  if(!symbol.endsWith("USDT"))return null;
+  const last=num(row.c);
+  if(!symbol||!(last>0))return null;
+  const mark=num(row.m);
+  const timestamp=num(row.t);
   const updatedAt=timestamp>0?new Date(timestamp).toISOString():receivedAt;
   return {
    symbol,
    description:symbol+" · LBank Perpetual",
    source:"LBank Perpetual",
-   price,
-   priceKind:last>0?"Last Price":"Mark Price",
+   price:last,
+   markPrice:mark>0?mark:null,
+   priceKind:"Last Price",
    currency:"USDT",
    updatedAt:Number.isFinite(Date.parse(updatedAt))?updatedAt:receivedAt,
    receivedAt,
    status:"Live"
   };
  }).filter(Boolean);
- if(!quotes.length)throw Error("پاسخ LBank دریافت شد، اما قیمت معتبر در آن وجود نداشت");
+ if(!quotes.length)throw Error("پاسخ LBank دریافت شد، اما قیمت معتبر قراردادهای USDT در آن وجود نداشت");
  S.lbankSymbols=quotes.map(item=>item.symbol);
  S.lbankLastSuccessAt=Date.now();
  S.lbankFailures=0;
