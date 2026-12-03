@@ -47,6 +47,7 @@
 <section id="settings" class="page"><div class="grid two"><div class="panel"><h2>تنظیمات</h2><div class="field"><label>دقت اعشار قیمت</label><select id="settingPrecision"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div class="field"><label for="interval">فاصله به‌روزرسانی قیمت (ثانیه)</label><input id="interval" type="number" inputmode="numeric" min="1" max="3600" step="1" placeholder="مثلاً 5"><p class="muted small">عدد دلخواه را از ۱ تا ۳۶۰۰ ثانیه وارد کن. اگر کادر خالی باشد، مقدار پیش‌فرض ۵ ثانیه استفاده می‌شود.</p><p id="intervalMessage" class="muted small"></p></div><p class="muted small">معاملات و تنظیمات فقط در حافظه همین مرورگر ذخیره می‌شوند.</p></div><div class="panel"><h2>پشتیبان‌گیری و انتقال</h2><p class="muted small">برای انتقال داده‌ها به دستگاه دیگر، خروجی JSON بگیر و آن را در دستگاه مقصد بازیابی کن.</p><div class="actions"><button id="export" class="primary">خروجی پشتیبان JSON</button><label class="ghost" style="padding:9px 13px;border-radius:8px;cursor:pointer">بازیابی پشتیبان<input id="import" type="file" accept=".json,application/json" class="hidden"></label></div><p id="backupMsg" class="muted small"></p></div></div></section>
 <section id="detail" class="page"><div class="panel"><div class="row"><h2>جزئیات معامله</h2><button id="back" class="ghost">بازگشت</button></div><div id="detailBody"></div></div></section>
 </div>
+<script src="./lbank-feed.js"></script>
 <script>
 "use strict";
 const KEY="journalTrade.web.v1",S={trades:[],quotes:[],settings:{precision:2,interval:null},goals:{dailyTarget:100,dailyActual:0,weeklyTarget:500,weeklyActual:0,monthlyTarget:2000,monthlyActual:0},selected:null,timer:null,busy:false,lbankSymbols:[],lbankMeta:new Map(),lbankError:"",lbankLastSuccessAt:0,lbankFailures:0};
@@ -73,48 +74,10 @@ function lbankList(response){
  return [];
 }
 async function lbankRequest(path,body){
- const url="https://openapi.lbank.com"+path;
- let response;
- try{
-  response=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});
- }catch(error){
-  throw Error("مرحله اتصال به LBank ناموفق بود؛ احتمال خطای CORS، شبکه یا TLS. جزئیات مرورگر: "+(error?.message||String(error)));
- }
- let raw="";
- try{raw=await response.text()}catch(error){throw Error("مرحله خواندن پاسخ LBank ناموفق بود: "+(error?.message||error))}
- if(!response.ok)throw Error("مرحله HTTP ناموفق بود: LBank HTTP "+response.status+"؛ "+raw.slice(0,180));
- let json;
- try{json=JSON.parse(raw)}catch{throw Error("مرحله JSON ناموفق بود؛ پاسخ معتبر نیست: "+raw.slice(0,180))}
- if(Number(json?.code)!==200)throw Error("مرحله کد API ناموفق بود: "+(json?.message||json?.msg||("کد پاسخ "+json?.code)));
- if(json.data===undefined||json.data===null)throw Error("مرحله ساختار پاسخ ناموفق بود؛ فیلد data وجود ندارد");
- return json;
+ return window.LBankFeed.request(path,body,{fetchImpl:fetch.bind(window)});
 }
 async function getLbank(){
- const response=await lbankRequest("/api/v3/market/tickers-full",{category:"linear"});
- const rows=lbankList(response);
- if(!rows.length)throw Error("فهرست قیمت‌های فیوچرز LBank خالی است");
- const receivedAt=now();
- const quotes=rows.map(row=>{
-  const symbol=String(row.s??row.symbol??"").trim().toUpperCase();
-  const last=num(row.c??row.lastPrice);
-  const mark=num(row.m??row.markPrice);
-  const price=last>0?last:mark;
-  if(!symbol||!(price>0))return null;
-  const timestamp=num(row.t??row.ts);
-  const updatedAt=timestamp>0?new Date(timestamp).toISOString():receivedAt;
-  return {
-   symbol,
-   description:symbol+" · LBank Perpetual",
-   source:"LBank Perpetual",
-   price,
-   priceKind:last>0?"Last Price":"Mark Price",
-   currency:"USDT",
-   updatedAt:Number.isFinite(Date.parse(updatedAt))?updatedAt:receivedAt,
-   receivedAt,
-   status:"Live"
-  };
- }).filter(Boolean);
- if(!quotes.length)throw Error("پاسخ LBank دریافت شد، اما قیمت معتبر در آن وجود نداشت");
+ const quotes=await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)});
  S.lbankSymbols=quotes.map(item=>item.symbol);
  S.lbankLastSuccessAt=Date.now();
  S.lbankFailures=0;
