@@ -49,11 +49,11 @@
 </div>
 <script>
 "use strict";
-const PRICE_REFRESH_MS=5000,KEY="journalTrade.web.v1",S={trades:[],quotes:[],settings:{precision:2,interval:5},goals:{dailyTarget:100,dailyActual:0,weeklyTarget:500,weeklyActual:0,monthlyTarget:2000,monthlyActual:0},selected:null,timer:null,busy:false,lbankSocket:null,lbankSymbols:[],lbankMeta:new Map(),lbankReconnectTimer:null,lbankHeartbeat:null,lbankReconnectDelay:2000,lbankStarted:false,lbankError:"",lbankLastTickAt:0,lbankTickCount:0,lbankSubscriptionConfirmed:false};
+const PRICE_REFRESH_MS=5000,KEY="journalTrade.web.v1",S={trades:[],quotes:[],settings:{precision:2,interval:5},goals:{dailyTarget:100,dailyActual:0,weeklyTarget:500,weeklyActual:0,monthlyTarget:2000,monthlyActual:0},selected:null,timer:null,busy:false,lbankSymbols:[],lbankMeta:new Map(),lbankError:"",lbankLastSuccessAt:0,lbankFailures:0};
 const $=id=>document.getElementById(id),num=v=>{const x=Number(String(v??"").replace(/,/g,""));return Number.isFinite(x)?x:0},fmt=(v,d=4)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:d}):"—",esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])),norm=s=>String(s||"").toUpperCase().replace(/\.P$/,"").replace(/[\s/_-]/g,"").replace(/[^A-Z0-9]/g,""),now=()=>new Date().toISOString(),dir=s=>s==="فروش"?-1:1;
 function persist(){localStorage.setItem(KEY,JSON.stringify({version:1,trades:S.trades,quotes:S.quotes,settings:S.settings,goals:S.goals,updatedAt:now()}))}
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.trades))S.trades=x.trades;if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);S.settings=Object.assign(S.settings,x.settings||{});S.goals=Object.assign(S.goals,x.goals||{})}catch(e){console.warn(e)}}
-function quote(symbol){return S.quotes.filter(q=>norm(q.symbol)===norm(symbol)&&q.price>0).sort((a,b)=>(a.source==="LBank Perpetual"?0:1)-(b.source==="LBank Perpetual"?0:1))[0]}
+function quote(symbol){return S.quotes.filter(q=>norm(q.symbol)===norm(symbol)&&q.price>0).sort((a,b)=>(Number(fresh(b))-Number(fresh(a)))||((a.source==="LBank Perpetual"?0:1)-(b.source==="LBank Perpetual"?0:1)))[0]}
 function fresh(q){return !!q&&Date.now()-new Date(q.updatedAt).getTime()<=30000}
 function gross(t,p){return (p-num(t.entryPrice))*num(t.quantity)*dir(t.side)}
 function fees(t){return num(t.entryFee)+num(t.exitFee)+num(t.fundingFees)}
@@ -63,101 +63,57 @@ function reward(t,p=num(t.entryPrice)){const x=num(t.takeProfitPrice);if(!x||!p)
 function ratio(t,p=num(t.entryPrice)){const a=risk(t,p),b=reward(t,p);return a>0&&b!==null?b/a:null}
 function payload(x){if(Array.isArray(x))return x;for(const k of ["items","data","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(x?.symbol)return [x];return x&&typeof x==="object"?Object.values(x).filter(y=>y&&typeof y==="object"&&y.symbol):[]}
 function biquoteRows(x){if(Array.isArray(x))return x;for(const k of ["items","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(Array.isArray(x?.data))return x.data;const source=x?.data&&typeof x.data==="object"?x.data:x;if(source&&typeof source==="object"){if(source.symbol)return [source];return Object.entries(source).filter(([,v])=>v&&typeof v==="object").map(([key,value])=>({...value,symbol:value.symbol||value.name||key}))}return []}
-function lbankList(response){const data=response&&response.data;if(Array.isArray(data))return data;if(Array.isArray(data?.list))return data.list;if(Array.isArray(response?.list))return response.list;return []}
-async function lbank(path,body){const r=await fetch("https://openapi.lbank.com"+path,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});if(!r.ok)throw Error("LBank HTTP "+r.status);let j;try{j=await r.json()}catch{throw Error("پاسخ LBank فرمت JSON معتبر ندارد")}if(j.code!==undefined&&String(j.code)!=="200")throw Error("LBank: "+(j.message||j.msg||("کد خطا "+j.code)));if(!j.data)throw Error("پاسخ LBank فاقد داده بازار است");return j}
-async function getLbank(){
- // دریافت قیمت مستقل از فهرست نمادها انجام می‌شود؛ خرابی endpoint نمادها نباید کل بازار را متوقف کند.
- const tickersResponse=await lbank("/api/v3/market/tickers-full",{category:"linear"});
- const tickers=lbankList(tickersResponse);
- if(!tickers.length)throw Error("LBank پاسخ قیمت بازار را خالی برگرداند");
- const quotes=tickers.map(x=>{
-  const symbol=String(x.s||x.symbol||"").trim();
-  if(!symbol)return null;
-  const key=norm(symbol),oldMeta=S.lbankMeta.get(key)||{};
-  const meta={...oldMeta,symbol,baseCoin:oldMeta.baseCoin||symbol.replace(/USDT$/i,""),quoteCoin:oldMeta.quoteCoin||"USDT"};
-  S.lbankMeta.set(key,meta);
-  const last=num(x.c??x.lastPrice),mark=num(x.m??x.markPrice),price=last>0?last:mark;
-  if(!(price>0))return null;
-  const timestamp=num(x.t??x.ts);
-  return {symbol,description:meta.symbolName||symbol+" Perpetual",source:"LBank Perpetual",price,priceKind:last>0?"Last Price":"Mark Price",currency:meta.quoteCoin||"USDT",updatedAt:timestamp>0?new Date(timestamp).toISOString():now(),receivedAt:now(),status:"Live"};
- }).filter(Boolean);
- if(!quotes.length)throw Error("LBank دریافت شد، اما هیچ قیمت معتبر و مثبتی در پاسخ نبود");
- S.lbankSymbols=quotes.map(x=>x.symbol);
- return quotes;
+function lbankList(response){
+ const data=response&&response.data;
+ if(Array.isArray(data))return data;
+ if(Array.isArray(data?.list))return data.list;
+ if(Array.isArray(response?.list))return response.list;
+ return [];
 }
-function updateLbankQuote(data){
- const rows=Array.isArray(data)?data:[data];
- const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
- let changed=false;
- rows.forEach(tick=>{
-  if(!tick||typeof tick!=="object")return;
-  const symbol=tick.s||tick.symbol||tick.pair,m=S.lbankMeta.get(norm(symbol));
-  if(!symbol||!m)return;
-  const last=num(tick.p??tick.lastPrice),mark=num(tick.m??tick.markPrice),price=last>0?last:mark;
-  if(!(price>0))return;
-  const ts=num(tick.t??tick.ts),key="LBank Perpetual|"+norm(symbol);
-  cache.set(key,{...cache.get(key),symbol,description:m.symbolName||symbol+" Perpetual",source:"LBank Perpetual",price,priceKind:last>0?"Last Price":"Mark Price",currency:m.quoteCoin||"USDT",updatedAt:ts>0?new Date(ts).toISOString():now(),receivedAt:now(),status:"Live"});
-  changed=true;S.lbankTickCount++;S.lbankLastTickAt=Date.now();S.lbankError="";
+async function lbankRequest(path,body){
+ const response=await fetch("https://openapi.lbank.com"+path,{
+  method:"POST",
+  headers:{"Content-Type":"application/json","Accept":"application/json"},
+  body:JSON.stringify(body)
  });
- if(!changed)return;
- S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
- S.trades.filter(t=>t.status==="باز").forEach(t=>{const q=quote(t.symbol);if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+q.priceKind}});
- persist();render();
+ if(!response.ok)throw Error("LBank HTTP "+response.status);
+ let json;
+ try{json=await response.json()}catch{throw Error("پاسخ LBank JSON معتبر نیست")}
+ if(Number(json?.code)!==200)throw Error("LBank: "+(json?.message||json?.msg||("کد پاسخ "+json?.code)));
+ if(json.data===undefined||json.data===null)throw Error("پاسخ LBank فاقد بخش data است");
+ return json;
 }
-function connectLbankStream(){
- if(!S.lbankSymbols.length)return;
- if(S.lbankSocket&&[WebSocket.CONNECTING,WebSocket.OPEN].includes(S.lbankSocket.readyState))return;
- let ws;
- try{ws=new WebSocket("wss://openapi.lbank.com/wss/openapi/public")}catch(e){scheduleLbankReconnect();return}
- S.lbankSocket=ws;
- ws.onopen=()=>{
-  S.lbankReconnectDelay=2000;S.lbankError="";S.lbankSubscriptionConfirmed=false;
-  const groups=[];for(let i=0;i<S.lbankSymbols.length;i+=30)groups.push(S.lbankSymbols.slice(i,i+30));
-  const tps=groups.map(pairs=>({t:"tick",ch:"linear",p:{pairs}}));
-  ws.send(JSON.stringify({op:"sub",ts:Date.now(),tid:"tick-"+Date.now(),tps}));
-  clearInterval(S.lbankHeartbeat);
-  S.lbankHeartbeat=setInterval(()=>{if(ws.readyState===WebSocket.OPEN)ws.send(JSON.stringify({op:"ping",ts:Date.now()}))},20000);
-  $("status").textContent="اتصال WebSocket برقرار شد؛ تأیید اشتراک نمادها در انتظار است…";
- };
- ws.onmessage=event=>{
-  let msg;try{msg=JSON.parse(event.data)}catch(e){S.lbankError="پیام غیرقابل‌خواندن از WebSocket دریافت شد";return}
-  if(msg.op==="pong")return;
-  if(msg.data?.op==="sub"&&msg.data?.code!==undefined){
-   if(Number(msg.data.code)===200){S.lbankSubscriptionConfirmed=true;S.lbankError="";$("status").textContent="اشتراک قیمت LBank تأیید شد؛ منتظر اولین قیمت…"}
-   else{S.lbankError="رد اشتراک LBank ("+msg.data.code+"): "+(msg.data.message||"بدون توضیح");$("status").textContent=S.lbankError}
-   return;
-  }
-  const topic=msg.tps?.t||msg.tps?.[0]?.t;
-  if(topic&&topic!=="tick")return;
-  const data=msg.data;
-  if(Array.isArray(data))updateLbankQuote(data);
-  else if(data&&Array.isArray(data.list))updateLbankQuote(data.list);
-  else if(data&&typeof data==="object"&&(data.s||data.symbol||data.pair))updateLbankQuote(data);
- };
- ws.onerror=()=>{S.lbankError="خطای شبکه در WebSocket عمومی LBank؛ وضعیت شبکه یا دسترسی مرورگر را بررسی کنید";$("status").textContent=S.lbankError};
- ws.onclose=()=>{clearInterval(S.lbankHeartbeat);S.lbankHeartbeat=null;if(S.lbankSocket===ws)S.lbankSocket=null;scheduleLbankReconnect()};
-}
-function scheduleLbankReconnect(){
- if(S.lbankReconnectTimer)return;
- const delay=S.lbankReconnectDelay;
- S.lbankReconnectTimer=setTimeout(()=>{S.lbankReconnectTimer=null;if(S.lbankSymbols.length)connectLbankStream();else{S.lbankStarted=false;startLbankStream()}},delay);
- S.lbankReconnectDelay=Math.min(S.lbankReconnectDelay*2,30000);
-}
-async function startLbankStream(){
- if(S.lbankStarted)return;S.lbankStarted=true;
- try{
-  const initial=await getLbank();
-  const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
-  initial.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
-  S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
-  persist();render();connectLbankStream();
- }catch(error){
-  console.error("LBank initialization failed:",error);
-  S.lbankError="مرحله دریافت فهرست نمادها/قیمت اولیه LBank ناموفق بود: "+(error.message||error);
-  $("status").textContent=S.lbankError;
-  S.lbankStarted=false;
-  scheduleLbankReconnect();
- }
+async function getLbank(){
+ const response=await lbankRequest("/api/v3/market/tickers-full",{category:"linear"});
+ const rows=lbankList(response);
+ if(!rows.length)throw Error("فهرست قیمت‌های فیوچرز LBank خالی است");
+ const receivedAt=now();
+ const quotes=rows.map(row=>{
+  const symbol=String(row.s??row.symbol??"").trim().toUpperCase();
+  const last=num(row.c??row.lastPrice);
+  const mark=num(row.m??row.markPrice);
+  const price=last>0?last:mark;
+  if(!symbol||!(price>0))return null;
+  const timestamp=num(row.t??row.ts);
+  const updatedAt=timestamp>0?new Date(timestamp).toISOString():receivedAt;
+  return {
+   symbol,
+   description:symbol+" · LBank Perpetual",
+   source:"LBank Perpetual",
+   price,
+   priceKind:last>0?"Last Price":"Mark Price",
+   currency:"USDT",
+   updatedAt:Number.isFinite(Date.parse(updatedAt))?updatedAt:receivedAt,
+   receivedAt,
+   status:"Live"
+  };
+ }).filter(Boolean);
+ if(!quotes.length)throw Error("پاسخ LBank دریافت شد، اما قیمت معتبر در آن وجود نداشت");
+ S.lbankSymbols=quotes.map(item=>item.symbol);
+ S.lbankLastSuccessAt=Date.now();
+ S.lbankFailures=0;
+ S.lbankError="";
+ return quotes;
 }
 async function getBiQuote(){
  const activeResponse=await fetch("https://biquote.io/api/active",{headers:{"Accept":"application/json"}});
@@ -193,20 +149,44 @@ async function refresh(){
  if(S.busy)return;
  S.busy=true;
  try{
-  const result=await Promise.allSettled([getBiQuote()]);
+  const [lbankResult,biquoteResult]=await Promise.allSettled([getLbank(),getBiQuote()]);
   const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
-  if(result[0].status==="fulfilled")result[0].value.forEach(q=>{
-   if(!q||!q.symbol||!(num(q.price)>0))return;
-   const key=q.source+"|"+norm(q.symbol);
-   cache.set(key,{...cache.get(key),...q,receivedAt:now()});
-  });
+  if(lbankResult.status==="fulfilled"){
+   lbankResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
+  }else{
+   S.lbankFailures++;
+   S.lbankError=lbankResult.reason?.message||"دریافت قیمت از LBank ناموفق بود";
+   console.error("LBank price refresh failed:",lbankResult.reason);
+  }
+  if(biquoteResult.status==="fulfilled"){
+   biquoteResult.value.forEach(q=>{
+    if(!q||!q.symbol||!(num(q.price)>0))return;
+    const key=q.source+"|"+norm(q.symbol);
+    cache.set(key,{...cache.get(key),...q,receivedAt:now()});
+   });
+  }else{
+   console.error("BiQuote price refresh failed:",biquoteResult.reason);
+  }
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
-  S.trades.filter(t=>t.status==="باز").forEach(t=>{const q=quote(t.symbol);if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+q.priceKind}});
-  persist();render();
-  const bi=result[0].status==="fulfilled"?"BiQuote ✓":"BiQuote ✕";
-  $("status").textContent=S.lbankError?S.lbankError:(S.quotes.length?S.quotes.length+" قیمت | "+(S.lbankTickCount?"LBank زنده · "+S.lbankTickCount.toLocaleString("fa-IR")+" پیام قیمت":"LBank متصل؛ هنوز پیام قیمت نرسیده")+" · "+bi:"دریافت قیمت ناموفق بود؛ هنوز قیمتی برای نمایش ذخیره نشده است.");
- }catch(error){console.error("Price refresh failed:",error);$("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد."}
- finally{S.busy=false}
+  S.trades.filter(t=>t.status==="باز").forEach(t=>{
+   const q=quote(t.symbol);
+   if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+q.priceKind}
+  });
+  persist();
+  render();
+  const lbankText=lbankResult.status==="fulfilled"
+   ?"LBank ✓ ("+lbankResult.value.length+" نماد)"
+   :"LBank ✕ ("+S.lbankError+")";
+  const biquoteText=biquoteResult.status==="fulfilled"
+   ?"BiQuote ✓ ("+biquoteResult.value.length+" نماد)"
+   :"BiQuote ✕";
+  $("status").textContent=lbankText+" · "+biquoteText;
+ }catch(error){
+  console.error("Price refresh failed:",error);
+  $("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد: "+(error.message||error);
+ }finally{
+  S.busy=false;
+ }
 }
 function quoteAge(q){const stamp=Date.parse(q.receivedAt||q.updatedAt||"");if(!Number.isFinite(stamp))return "نامشخص";const seconds=Math.max(0,Math.floor((Date.now()-stamp)/1000));return seconds===0?"همین الان":seconds.toLocaleString("fa-IR")+" ثانیه پیش"}
 function renderQuotes(){const q=norm($("search").value),rows=S.quotes.filter(x=>!q||norm(x.symbol).includes(q)||norm(x.description).includes(q)||norm(x.source).includes(q));$("quotes").innerHTML=rows.slice(0,500).map(x=>"<tr><td><b>"+esc(x.symbol)+"</b></td><td>"+esc(x.description)+"</td><td>"+esc(x.source)+"</td><td class=num>"+fmt(x.price,8)+"</td><td>"+esc(x.currency)+"</td><td><span class='pill "+(fresh(x)&&x.status==="Live"?"live":"stale")+"'>"+esc(x.status)+"</span></td><td class=small>"+quoteAge(x)+"</td></tr>").join("")||"<tr><td colspan=7 class=empty>موردی پیدا نشد</td></tr>";$("quoteCount").textContent="نمایش "+Math.min(rows.length,500)+" از "+rows.length+" نماد"}
@@ -225,17 +205,113 @@ function saveTrade(){const f=values(),q=quote(f.symbol),err=!f.symbol||!f.entry|
 function resetForm(){["symbol","entry","qty","tp","sl"].forEach(x=>$(x).value="");["margin","lev","feeIn","feeOut","funding"].forEach((x,i)=>$(x).value=["100","1","0","0","0"][i]);$("side").value="خرید";$("formMessage").textContent="";calc()}
 function bind(){document.querySelectorAll(".nav button").forEach(b=>b.onclick=()=>show(b.dataset.page));$("refresh").onclick=refresh;$("search").oninput=renderQuotes;$("new").onclick=()=>{$("tradeForm").classList.remove("hidden");$("tradeList").classList.add("hidden");resetForm()};$("cancel").onclick=()=>{$("tradeForm").classList.add("hidden");$("tradeList").classList.remove("hidden")};["symbol","side","entry","qty","margin","lev","tp","sl","feeIn","feeOut","funding","precision"].forEach(id=>$(id).addEventListener("input",calc));$("usePrice").onclick=()=>{const q=quote($("symbol").value);if(q&&fresh(q)){$("entry").value=q.price;calc()}else $("formMessage").textContent="قیمت زنده تازه در دسترس نیست."};$("calcQty").onclick=()=>{const f=values();if(f.margin>0&&f.lev>0)$("qty").value=f.margin*f.lev;calc()};$("save").onclick=saveTrade;$("back").onclick=()=>show("open");$("apply").onclick=report;["daily","weekly","monthly"].forEach(k=>["Target","Actual"].forEach(s=>$(k+s).oninput=()=>{S.goals[k+s]=num($(k+s).value);persist();renderGoals(k)}));$("export").onclick=()=>{const b=new Blob([JSON.stringify({version:1,trades:S.trades,settings:S.settings,goals:S.goals,exportedAt:now()},null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="journal-trade-backup.json";a.click();URL.revokeObjectURL(u)};$("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.trades))throw Error("فایل معتبر نیست");if(!confirm("اطلاعات فعلی با نسخه پشتیبان جایگزین شود؟"))return;S.trades=x.trades;S.settings=Object.assign(S.settings,x.settings||{});S.goals=Object.assign(S.goals,x.goals||{});persist();location.reload()}catch(err){$("backupMsg").textContent="بازیابی ناموفق: "+err.message}};$("settingPrecision").value=S.settings.precision;S.settings.interval=5;$("interval").value="5";$("settingPrecision").onchange=e=>{S.settings.precision=num(e.target.value);persist()};}
 
-const LBANK_API="https://openapi.lbank.com";
-let lbankSymbols=[],lbankSelected="",lbankChartResize=null;
-function lbankRows(payload){if(Array.isArray(payload))return payload;if(payload&&Array.isArray(payload.data))return payload.data;if(payload&&Array.isArray(payload.data?.list))return payload.data.list;if(payload&&Array.isArray(payload.list))return payload.list;return []}
-async function lbankPost(path,body){const res=await fetch(LBANK_API+path,{method:"POST",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify(body)});if(!res.ok)throw Error("LBank HTTP "+res.status);const json=await res.json();if(json.code!==undefined&&String(json.code)!=="200")throw Error(json.message||json.msg||"پاسخ نامعتبر LBank (code: "+json.code+")");return json}
-function lbankSymbolCode(s){return String(s||"").replace(/[_-]/g,"").toUpperCase()}
-function lbankRenderSymbols(){const q=norm($("lbankSymbolSearch").value),rows=lbankSymbols.filter(x=>{const s=String(x.symbol||"");return !q||norm(s).includes(q)||norm(x.baseCoin||"").includes(q)||norm(x.quoteCoin||"").includes(q)}).slice(0,60);$("lbankSymbolResults").innerHTML=rows.map(x=>{const s=String(x.symbol||"");return "<button type='button' class='lbank-symbol-button "+(s===lbankSelected?"active":"")+"' data-lbank-symbol='"+esc(s)+"'><b>"+esc(lbankSymbolCode(s))+"</b><small>"+esc((x.baseCoin||"")+" / "+(x.quoteCoin||"")+" · "+(x.category||$("lbankCategory").value))+"</small></button>"}).join("")||"<div class='empty muted'>نمادی با این عبارت پیدا نشد.</div>";$("lbankSymbolResults").querySelectorAll("[data-lbank-symbol]").forEach(b=>b.onclick=()=>lbankSelectSymbol(b.dataset.lbankSymbol))}
-async function lbankLoadSymbols(){const cat=$("lbankCategory").value;$("lbankChartStatus").textContent="در حال دریافت فهرست نمادها از LBank…";$("lbankSymbolResults").innerHTML="<div class='empty'>در حال دریافت نمادها…</div>";try{const data=lbankRows(await lbankPost("/api/v3/market/symbols",{category:cat}));lbankSymbols=data.filter(x=>x&&x.symbol&&(x.status===undefined||String(x.status).toLowerCase()==="online")&&(x.state===undefined||Number(x.state)===1));lbankSymbols.sort((a,b)=>String(a.symbol).localeCompare(String(b.symbol)));lbankRenderSymbols();$("lbankChartStatus").textContent=lbankSymbols.length+" نماد فعال از LBank دریافت شد."}catch(e){$("lbankChartStatus").textContent="دریافت نمادها ناموفق بود: "+e.message;$("lbankSymbolResults").innerHTML="<div class='empty'>ارتباط با API عمومی LBank برقرار نشد. ممکن است محدودیت شبکه یا CORS وجود داشته باشد.</div>"}}
-function lbankDrawCandles(rows){const host=$("lbankChartCanvas"),w=host.clientWidth||900,h=440,dpr=window.devicePixelRatio||1;host.innerHTML="";const canvas=document.createElement("canvas");canvas.width=w*dpr;canvas.height=h*dpr;canvas.style.width="100%";canvas.style.height=h+"px";host.appendChild(canvas);const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);const pad={l:12,r:78,t:18,b:26},cw=w-pad.l-pad.r,ch=h-pad.t-pad.b;const data=rows.map(x=>({time:Number(x.timestamp??x.ts??x[0]),open:Number(x.open??x[1]),high:Number(x.high??x[2]),low:Number(x.low??x[3]),close:Number(x.close??x[4])})).filter(x=>[x.open,x.high,x.low,x.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);if(!data.length){host.innerHTML="<div class='empty'>داده کندل برای این نماد موجود نیست.</div>";return}const min=Math.min(...data.map(x=>x.low)),max=Math.max(...data.map(x=>x.high)),range=max-min||1,y=v=>pad.t+(max-v)/range*ch;ctx.font="11px Tahoma";ctx.strokeStyle="#263750";ctx.fillStyle="#91a2ba";for(let i=0;i<=5;i++){const yy=pad.t+ch*i/5,val=max-range*i/5;ctx.beginPath();ctx.moveTo(pad.l,yy);ctx.lineTo(w-pad.r,yy);ctx.stroke();ctx.fillText(val.toPrecision(7),w-pad.r+6,yy+4)}const step=cw/data.length,bw=Math.max(1,Math.min(12,step*.68));data.forEach((x,i)=>{const xx=pad.l+i*step+step/2,up=x.close>=x.open,col=up?"#16c784":"#ea5b68";ctx.strokeStyle=col;ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(xx,y(x.high));ctx.lineTo(xx,y(x.low));ctx.stroke();const top=y(Math.max(x.open,x.close)),bottom=y(Math.min(x.open,x.close));ctx.fillRect(xx-bw/2,top,bw,Math.max(1,bottom-top))});ctx.fillStyle="#91a2ba";ctx.fillText(new Date(data[0].time<1e12?data[0].time*1000:data[0].time).toLocaleDateString("fa-IR"),pad.l,h-7);ctx.fillText(new Date(data[data.length-1].time<1e12?data[data.length-1].time*1000:data[data.length-1].time).toLocaleDateString("fa-IR"),Math.max(pad.l,w-pad.r-90),h-7)}
-async function lbankLoadChart(){if(!lbankSelected)return;const cat=$("lbankCategory").value,interval=$("lbankInterval").value;$("lbankSelectedSymbol").textContent=lbankSymbolCode(lbankSelected)+" · "+(cat==="linear"?"فیوچرز":"اسپات");$("lbankChartStatus").textContent="در حال دریافت کندل‌های واقعی از LBank…";$("lbankChartCanvas").innerHTML="<div class='empty'>در حال دریافت نمودار…</div>";try{const result=await lbankPost("/api/v3/market/kline",{category:cat,symbol:lbankSelected,interval,limit:300});const rows=lbankRows(result);if(!rows.length)throw Error("داده کندل دریافت نشد");lbankDrawCandles(rows);$("lbankChartStatus").textContent=rows.length+" کندل از API رسمی LBank · بازه "+interval+" · "+new Date().toLocaleTimeString("fa-IR")}catch(e){$("lbankChartStatus").textContent="دریافت نمودار ناموفق بود: "+e.message;$("lbankChartCanvas").innerHTML="<div class='empty'>نمودار دریافت نشد. اتصال شبکه یا دسترسی مرورگر به API را بررسی کنید.</div>"}}
+let lbankSymbols=[],lbankSelected="",lbankSymbolsLoaded=false,lbankChartLoading=false;
+function lbankRows(response){
+ const data=response?.data;
+ if(Array.isArray(data))return data;
+ if(Array.isArray(data?.list))return data.list;
+ if(Array.isArray(response?.list))return response.list;
+ return [];
+}
+function lbankSymbolCode(symbol){return String(symbol||"").replace(/[_-]/g,"").toUpperCase()}
+function lbankRenderSymbols(){
+ const query=norm($("lbankSymbolSearch").value);
+ const rows=lbankSymbols.filter(item=>{
+  const symbol=String(item.symbol||"");
+  return !query||norm(symbol).includes(query)||norm(item.baseCoin||"").includes(query)||norm(item.quoteCoin||"").includes(query);
+ }).slice(0,60);
+ $("lbankSymbolResults").innerHTML=rows.map(item=>{
+  const symbol=String(item.symbol||"");
+  return "<button type='button' class='lbank-symbol-button "+(symbol===lbankSelected?"active":"")+"' data-lbank-symbol='"+esc(symbol)+"'><b>"+esc(lbankSymbolCode(symbol))+"</b><small>"+esc((item.baseCoin||"")+" / "+(item.quoteCoin||"")+" · "+(item.category||$("lbankCategory").value))+"</small></button>";
+ }).join("")||"<div class='empty muted'>نمادی با این عبارت پیدا نشد.</div>";
+ $("lbankSymbolResults").querySelectorAll("[data-lbank-symbol]").forEach(button=>{
+  button.onclick=()=>lbankSelectSymbol(button.dataset.lbankSymbol);
+ });
+}
+async function lbankLoadSymbols(){
+ const category=$("lbankCategory").value;
+ $("lbankChartStatus").textContent="در حال دریافت فهرست نمادها از LBank…";
+ $("lbankSymbolResults").innerHTML="<div class='empty'>در حال دریافت نمادها…</div>";
+ try{
+  const response=await lbankRequest("/api/v3/market/symbols",{category});
+  const rows=lbankRows(response);
+  lbankSymbols=rows.filter(item=>item&&item.symbol&&String(item.status||"online").toLowerCase()==="online"&&(item.state===undefined||Number(item.state)===1));
+  lbankSymbols.sort((a,b)=>String(a.symbol).localeCompare(String(b.symbol)));
+  lbankSymbolsLoaded=true;
+  lbankRenderSymbols();
+  $("lbankChartStatus").textContent=lbankSymbols.length+" نماد فعال از LBank دریافت شد.";
+ }catch(error){
+  lbankSymbolsLoaded=false;
+  $("lbankChartStatus").textContent="دریافت نمادها ناموفق بود: "+(error.message||error);
+  $("lbankSymbolResults").innerHTML="<div class='empty'>فهرست نمادها دریافت نشد. جزئیات خطا در همین بخش نمایش داده شده است.</div>";
+ }
+}
+function lbankDrawCandles(rows){
+ const host=$("lbankChartCanvas"),width=host.clientWidth||900,height=440,dpr=window.devicePixelRatio||1;
+ host.innerHTML="";
+ const canvas=document.createElement("canvas");
+ canvas.width=width*dpr;canvas.height=height*dpr;canvas.style.width="100%";canvas.style.height=height+"px";host.appendChild(canvas);
+ const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);
+ const data=rows.map(row=>({
+  time:Number(row.timestamp??row.ts??row[0]),
+  open:Number(row.open??row[1]),high:Number(row.high??row[2]),
+  low:Number(row.low??row[3]),close:Number(row.close??row[4])
+ })).filter(item=>[item.time,item.open,item.high,item.low,item.close].every(Number.isFinite)).sort((a,b)=>a.time-b.time);
+ if(!data.length){host.innerHTML="<div class='empty'>داده کندل معتبر برای این نماد وجود ندارد.</div>";return}
+ const padding={left:12,right:82,top:18,bottom:26},chartWidth=width-padding.left-padding.right,chartHeight=height-padding.top-padding.bottom;
+ const min=Math.min(...data.map(item=>item.low)),max=Math.max(...data.map(item=>item.high)),range=max-min||Math.max(Math.abs(max)*.001,1);
+ const y=value=>padding.top+(max-value)/range*chartHeight;
+ ctx.font="11px Tahoma";ctx.strokeStyle="#263750";ctx.fillStyle="#91a2ba";
+ for(let index=0;index<=5;index++){
+  const yy=padding.top+chartHeight*index/5,value=max-range*index/5;
+  ctx.beginPath();ctx.moveTo(padding.left,yy);ctx.lineTo(width-padding.right,yy);ctx.stroke();
+  ctx.fillText(value.toPrecision(7),width-padding.right+6,yy+4);
+ }
+ const step=chartWidth/data.length,barWidth=Math.max(1,Math.min(12,step*.68));
+ data.forEach((item,index)=>{
+  const x=padding.left+index*step+step/2,up=item.close>=item.open,color=up?"#16c784":"#ea5b68";
+  ctx.strokeStyle=color;ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x,y(item.high));ctx.lineTo(x,y(item.low));ctx.stroke();
+  const top=y(Math.max(item.open,item.close)),bottom=y(Math.min(item.open,item.close));
+  ctx.fillRect(x-barWidth/2,top,barWidth,Math.max(1,bottom-top));
+ });
+ const toDate=value=>new Date(value<1e12?value*1000:value).toLocaleDateString("fa-IR");
+ ctx.fillStyle="#91a2ba";ctx.fillText(toDate(data[0].time),padding.left,height-7);
+ ctx.fillText(toDate(data[data.length-1].time),Math.max(padding.left,width-padding.right-90),height-7);
+}
+async function lbankLoadChart(){
+ if(!lbankSelected||lbankChartLoading)return;
+ lbankChartLoading=true;
+ const category=$("lbankCategory").value,interval=$("lbankInterval").value;
+ $("lbankSelectedSymbol").textContent=lbankSymbolCode(lbankSelected)+" · "+(category==="linear"?"فیوچرز":"اسپات");
+ $("lbankChartStatus").textContent="در حال دریافت کندل‌های واقعی از LBank…";
+ $("lbankChartCanvas").innerHTML="<div class='empty'>در حال دریافت نمودار…</div>";
+ try{
+  const response=await lbankRequest("/api/v3/market/kline",{category,symbol:lbankSelected,interval,limit:300});
+  const rows=lbankRows(response);
+  if(!rows.length)throw Error("پاسخ API فاقد کندل است");
+  lbankDrawCandles(rows);
+  $("lbankChartStatus").textContent=rows.length+" کندل از API رسمی LBank · بازه "+interval+" · "+new Date().toLocaleTimeString("fa-IR");
+ }catch(error){
+  $("lbankChartStatus").textContent="دریافت نمودار ناموفق بود: "+(error.message||error);
+  $("lbankChartCanvas").innerHTML="<div class='empty'>نمودار دریافت نشد. خطای بالا را بررسی کن.</div>";
+ }finally{lbankChartLoading=false}
+}
 function lbankSelectSymbol(symbol){lbankSelected=symbol;lbankRenderSymbols();lbankLoadChart()}
-function bindLbankChart(){$("lbankSymbolSearch").oninput=lbankRenderSymbols;$("lbankCategory").onchange=()=>{lbankSelected="";$("lbankSelectedSymbol").textContent="نمادی انتخاب نشده";$("lbankChartCanvas").innerHTML="<div class='empty'>بازار جدید را جست‌وجو و نماد را انتخاب کنید.</div>";lbankLoadSymbols()};$("lbankInterval").onchange=lbankLoadChart;$("lbankReloadChart").onclick=lbankLoadChart;document.querySelector('[data-page="lbankChart"]').addEventListener("click",()=>{if(!lbankSymbols.length)lbankLoadSymbols()});window.addEventListener("resize",()=>{if(lbankSelected)lbankLoadChart()});}
-function init(){load();bind();bindLbankChart();["daily","weekly","monthly"].forEach(k=>{["Target","Actual"].forEach(s=>$(k+s).value=S.goals[k+s]);renderGoals(k)});$("symbols").innerHTML=[...new Set(S.trades.map(t=>t.symbol))].map(s=>"<option value='"+esc(s)+"'>").join("");render();startLbankStream();refresh();S.timer=setInterval(refresh,PRICE_REFRESH_MS);setInterval(renderQuotes,1000)}
+function bindLbankChart(){
+ $("lbankSymbolSearch").oninput=lbankRenderSymbols;
+ $("lbankCategory").onchange=()=>{
+  lbankSelected="";lbankSymbols=[];lbankSymbolsLoaded=false;
+  $("lbankSelectedSymbol").textContent="نمادی انتخاب نشده";
+  $("lbankChartCanvas").innerHTML="<div class='empty'>بازار جدید را جست‌وجو و نماد را انتخاب کنید.</div>";
+  lbankLoadSymbols();
+ };
+ $("lbankInterval").onchange=lbankLoadChart;
+ $("lbankReloadChart").onclick=lbankLoadChart;
+ document.querySelector('[data-page="lbankChart"]').addEventListener("click",()=>{
+  if(!lbankSymbolsLoaded)lbankLoadSymbols();
+ });
+ window.addEventListener("resize",()=>{if(lbankSelected)lbankLoadChart()});
+}
+function init(){load();bind();bindLbankChart();["daily","weekly","monthly"].forEach(k=>{["Target","Actual"].forEach(s=>$(k+s).value=S.goals[k+s]);renderGoals(k)});$("symbols").innerHTML=[...new Set(S.trades.map(t=>t.symbol))].map(s=>"<option value='"+esc(s)+"'>").join("");render();refresh();S.timer=setInterval(refresh,PRICE_REFRESH_MS);setInterval(renderQuotes,1000)}
 init();
 </script></body></html>
