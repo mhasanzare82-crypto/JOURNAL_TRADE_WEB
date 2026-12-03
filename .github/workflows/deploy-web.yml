@@ -52,7 +52,10 @@ jobs:
         with:
           path: web
 
+  # GitHub Pages is the production site; never deploy pull-request code to it.
+  # Pull requests still run validation and upload a preview artifact for inspection.
   deploy:
+    if: github.event_name != 'pull_request'
     needs: upload
     runs-on: ubuntu-latest
     permissions:

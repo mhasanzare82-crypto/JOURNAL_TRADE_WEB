@@ -17,6 +17,9 @@ for (const required of [
   "getLbank",
   "getBiQuote",
   "lbankRequest",
+  "lbankProxyUrl",
+  "const url=proxy+path;",
+  "آدرس واسط LBank",
   "/api/v3/market/tickers-full",
   "/api/v3/market/symbols",
   "/api/v3/market/kline",
@@ -41,20 +44,24 @@ for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "
 }
 if (html.includes("PRICE_REFRESH_MS") || html.includes("setInterval(refresh,5000)")) throw new Error("Fixed refresh interval remains instead of the user setting.");
 if (!html.includes("scheduleRefresh();persist()")) throw new Error("Changing the refresh interval must persist and reschedule polling.");
-console.log("Web application syntax, LBank REST integration, and configurable refresh interval checks passed.");
+if (html.includes("https://openapi.lbank.com"+String.fromCharCode(34)+"+path")) throw new Error("Browser must not call LBank directly; route through the Cloudflare Worker.");
+console.log("Web application syntax, Cloudflare proxy integration, LBank REST routes, and configurable refresh interval checks passed.");
 
 for (const required of [
   'id="runMarketDiagnostics"',
   'id="marketDiagnostics"',
-  "runMarketDiagnostics",
-  "مرحله اتصال به LBank ناموفق بود",
-  "احتمال خطای CORS",
-  "مرحله HTTP ناموفق بود",
-  "مرحله JSON ناموفق بود",
-  "مرحله کد API ناموفق بود",
-  "تست داخلی ساختار پاسخ LBank",
-  "اتصال و دریافت BiQuote",
-  "استخراج و نمایش در جدول"
+  "async function runMarketDiagnostics",
+  "تست داخلی پردازش داده",
+  "مشخصات درخواست",
+  "اتصال مرورگر به LBank",
+  "پاسخ OPTIONS",
+  "وضعیت HTTP",
+  "تبدیل JSON",
+  "کد داخلی API",
+  "استخراج نمادها و قیمت‌ها",
+  "نتیجه دریافت قیمت",
+  "AbortController",
+  "tickers-full"
 ]) {
-  if (!html.includes(required)) throw new Error("Missing market diagnostic check: " + required);
+  if (!html.includes(required)) throw new Error("Missing staged LBank diagnostic check: " + required);
 }
