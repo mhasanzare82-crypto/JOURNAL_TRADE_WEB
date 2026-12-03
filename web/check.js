@@ -42,3 +42,19 @@ for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "
 if (html.includes("PRICE_REFRESH_MS") || html.includes("setInterval(refresh,5000)")) throw new Error("Fixed refresh interval remains instead of the user setting.");
 if (!html.includes("scheduleRefresh();persist()")) throw new Error("Changing the refresh interval must persist and reschedule polling.");
 console.log("Web application syntax, LBank REST integration, and configurable refresh interval checks passed.");
+
+for (const required of [
+  'id="runMarketDiagnostics"',
+  'id="marketDiagnostics"',
+  "runMarketDiagnostics",
+  "مرحله اتصال به LBank ناموفق بود",
+  "احتمال خطای CORS",
+  "مرحله HTTP ناموفق بود",
+  "مرحله JSON ناموفق بود",
+  "مرحله کد API ناموفق بود",
+  "تست داخلی ساختار پاسخ LBank",
+  "اتصال و دریافت BiQuote",
+  "استخراج و نمایش در جدول"
+]) {
+  if (!html.includes(required)) throw new Error("Missing market diagnostic check: " + required);
+}
