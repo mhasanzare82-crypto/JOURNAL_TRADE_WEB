@@ -13,9 +13,10 @@ for (const required of [
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
   "localStorage", "getLbank", "getBiQuote", "lbankRequest",
-  "/api/v3/market/tickers-full", "ex-timestamp",
-  'category: "linear"', "data.list", "row.c", "row.m", "row.t",
-  "TIMEOUT_MS = 25000", "effectiveRefreshMs", "scheduleRefresh",
+  "https://lbkperp.lbank.com", "/cfd/openApi/v1/pub/marketData?productGroup=SwapU",
+  'method: "GET"', "row.lastPrice", "row.markedPrice",
+  "https://openapi.lbank.com", "ex-timestamp", "TIMEOUT_MS = 20000",
+  "effectiveRefreshMs", "scheduleRefresh",
   "intervalMessage", 'min="1"', 'max="3600"'
 ]) {
   if (!all.includes(required)) throw new Error("Missing required implementation marker: " + required);
