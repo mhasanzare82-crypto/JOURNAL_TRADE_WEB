@@ -33,16 +33,6 @@ jobs:
         run: node web/check.js
       - name: Verify static entry point
         run: test -s web/index.html
-      - name: Install Chromium browser test dependency
-        if: vars.LBANK_PROXY_URL != ''
-        run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
-      - name: Test LBank live ticker request through Cloudflare from a real browser
-        if: vars.LBANK_PROXY_URL != ''
-        env:
-          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
-        run: node web/lbank-browser-check.mjs
 
   upload:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
@@ -54,13 +44,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Inject Cloudflare Worker URL into web runtime config
-        env:
-          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
-        run: |
-          node -e 'const fs=require("node:fs"); const value=process.env.LBANK_PROXY_URL || ""; if(value && !/^https:\\/\\//.test(value)) throw new Error("LBANK_PROXY_URL must be an HTTPS URL"); fs.writeFileSync("web/runtime-config.js", "window.LBANK_PROXY_URL = " + JSON.stringify(value) + ";\\n");'
       - name: Verify deployment directory
-        run: test -s web/index.html && test -s web/runtime-config.js
+        run: test -s web/index.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload web application
