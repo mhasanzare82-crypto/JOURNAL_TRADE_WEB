@@ -125,33 +125,86 @@ async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
  button.disabled=true;button.textContent="در حال آزمایش…";
- host.textContent="آزمایش‌ها شروع شدند؛ لطفاً صفحه را نبند.";
+ host.textContent="آزمایش مستقیم LBank شروع شد؛ ممکن است تا ۱۵ ثانیه طول بکشد.";
  const results=[],add=(name,ok,detail)=>results.push({name,ok,detail});
+ let quotes=[];
  try{
   const fixture=lbankList({code:200,data:{list:[{s:"TESTUSDT",c:"123.45",m:"123.40",t:String(Date.now())}]}});
-  const ok=fixture.length===1&&fixture[0].s==="TESTUSDT"&&num(fixture[0].c)===123.45;
-  add("تست داخلی ساختار پاسخ LBank",ok,ok?"ساختار data.list و فیلدهای s/c/t قابل‌خواندن است.":"استخراج فهرست یا فیلدهای نمونه با قرارداد مورد انتظار سازگار نیست.");
- }catch(error){add("تست داخلی ساختار پاسخ LBank",false,error.message||String(error))}
- const [lbank,biquote]=await Promise.allSettled([getLbank(),getBiQuote()]);
- if(lbank.status==="fulfilled"){
-  add("اتصال و دریافت LBank",true,lbank.value.length+" قیمت معتبر؛ نمونه: "+lbank.value.slice(0,3).map(q=>q.symbol+"="+q.price).join("، "));
+  const fixtureOk=fixture.length===1&&fixture[0].s==="TESTUSDT"&&num(fixture[0].c)===123.45;
+  add("۱. تست داخلی پردازش داده",fixtureOk,fixtureOk?"نمونه آزمایشی با موفقیت از data.list خوانده شد و قیمت 123.45 استخراج شد.":"تابع استخراج فهرست یا خواندن فیلدهای نماد/قیمت ایراد دارد.");
+  if(!fixtureOk)throw Error("تست داخلی پردازش داده ناموفق بود.");
+  const url="https://openapi.lbank.com/api/v3/market/tickers-full";
+  add("۲. مشخصات درخواست",true,"POST JSON به "+url+" ؛ category=linear ؛ مبدأ صفحه: "+location.origin+" ؛ وضعیت شبکه مرورگر: "+(navigator.onLine?"online":"offline"));
+  let response;
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+   response=await fetch(url,{method:"POST",mode:"cors",cache:"no-store",headers:{"Content-Type":"application/json","Accept":"application/json"},body:JSON.stringify({category:"linear"}),signal:controller.signal});
+  }catch(error){
+   const detail=error?.name==="AbortError"
+    ?"درخواست پس از ۱۵ ثانیه پاسخ نداد؛ احتمال کندی شبکه یا در دسترس نبودن سرور."
+    :"مرورگر پاسخ را در اختیار برنامه نگذاشت ("+(error?.message||String(error))+"). CORS، پاسخ‌ندادن preflight، شبکه یا TLS محتمل است. جاوااسکریپت مرورگر جزئیات پاسخ OPTIONS را نمایش نمی‌دهد.";
+   add("۳. اتصال مرورگر به LBank",false,detail);
+   throw Error("توقف آزمایش در مرحله اتصال؛ جزئیات در نتیجه مرحله ۳ آمده است.");
+  }finally{clearTimeout(timeout)}
+  add("۳. اتصال مرورگر به LBank",true,"درخواست fetch پاسخ دریافت کرد؛ HTTP "+response.status+" "+response.statusText);
+  let raw="";
+  try{raw=await response.text()}catch(error){
+   add("۴. خواندن بدنه پاسخ",false,error?.message||String(error));
+   throw Error("خواندن بدنه پاسخ ناموفق بود.");
+  }
+  add("۴. خواندن بدنه پاسخ",true,"بدنه پاسخ دریافت شد؛ "+raw.length+" نویسه.");
+  if(!response.ok){
+   add("۵. وضعیت HTTP",false,"LBank پاسخ HTTP "+response.status+" برگرداند: "+raw.slice(0,350));
+   throw Error("سرور LBank پاسخ HTTP ناموفق برگرداند.");
+  }
+  add("۵. وضعیت HTTP",true,"کد HTTP برابر "+response.status+" است.");
+  let json;
+  try{json=JSON.parse(raw)}catch(error){
+   add("۶. تبدیل JSON",false,"پاسخ JSON معتبر نیست: "+raw.slice(0,350));
+   throw Error("تبدیل پاسخ به JSON ناموفق بود.");
+  }
+  add("۶. تبدیل JSON",true,"پاسخ با موفقیت به JSON تبدیل شد.");
+  if(Number(json?.code)!==200){
+   add("۷. کد داخلی API",false,"کد API: "+String(json?.code)+" ؛ پیام: "+String(json?.message||json?.msg||"بدون پیام"));
+   throw Error("خود API کد موفقیت ۲۰۰ برنگرداند.");
+  }
+  add("۷. کد داخلی API",true,"LBank کد موفقیت ۲۰۰ برگرداند.");
+  const rows=lbankList(json);
+  if(!rows.length){
+   add("۸. استخراج نمادها و قیمت‌ها",false,"پاسخ data دارد اما فهرست data.list خالی یا با ساختار مورد انتظار متفاوت است. بخش data: "+JSON.stringify(json.data).slice(0,350));
+   throw Error("هیچ رکورد قیمتی از پاسخ استخراج نشد.");
+  }
+  const receivedAt=now();
+  quotes=rows.map(row=>{
+   const symbol=String(row.s??row.symbol??"").trim().toUpperCase();
+   const last=num(row.c??row.lastPrice),mark=num(row.m??row.markPrice),price=last>0?last:mark;
+   if(!symbol||!(price>0))return null;
+   const timestamp=num(row.t??row.ts);
+   const updatedAt=timestamp>0?new Date(timestamp).toISOString():receivedAt;
+   return {symbol,description:symbol+" · LBank Perpetual",source:"LBank Perpetual",price,priceKind:last>0?"Last Price":"Mark Price",currency:"USDT",updatedAt:Number.isFinite(Date.parse(updatedAt))?updatedAt:receivedAt,receivedAt,status:"Live"};
+  }).filter(Boolean);
+  if(!quotes.length){
+   add("۸. استخراج نمادها و قیمت‌ها",false,"تعداد رکوردهای خام: "+rows.length+" ؛ اما هیچ نماد و قیمت عددی معتبر استخراج نشد. نمونه پاسخ: "+JSON.stringify(rows[0]).slice(0,350));
+   throw Error("قیمت معتبر در رکوردهای دریافتی وجود ندارد.");
+  }
+  add("۸. استخراج نمادها و قیمت‌ها",true,quotes.length+" قیمت معتبر استخراج شد. نمونه: "+quotes.slice(0,5).map(q=>q.symbol+" = "+q.price).join(" ؛ "));
   const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
-  lbank.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
-  S.lbankSymbols=lbank.value.map(q=>q.symbol);
+  quotes.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
- }else add("اتصال و دریافت LBank",false,lbank.reason?.message||String(lbank.reason));
- if(biquote.status==="fulfilled"){
-  add("اتصال و دریافت BiQuote",true,biquote.value.length+" قیمت معتبر؛ نمونه: "+biquote.value.slice(0,3).map(q=>q.symbol+"="+q.price).join("، "));
-  const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
-  biquote.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),{...cache.get(q.source+"|"+norm(q.symbol)),...q,receivedAt:now()}));
-  S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
- }else add("اتصال و دریافت BiQuote",false,biquote.reason?.message||String(biquote.reason));
- try{
-  renderQuotes();
-  const rendered=$("quotes").querySelectorAll("tr").length,hasData=S.quotes.some(q=>num(q.price)>0);
-  add("استخراج و نمایش در جدول",hasData&&rendered>0,"رکوردهای ذخیره‌شده: "+S.quotes.length+"؛ ردیف‌های جدول: "+rendered);
-  persist();
- }catch(error){add("استخراج و نمایش در جدول",false,error.message||String(error))}
+  S.lbankSymbols=quotes.map(q=>q.symbol);
+  S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError="";
+  try{
+   renderQuotes();
+   const rendered=$("quotes").querySelectorAll("tr").length;
+   add("۹. نمایش در جدول",rendered>0,"قیمت‌ها به حافظه برنامه اضافه شدند؛ تعداد ردیف‌های جدول: "+rendered+".");
+   persist();
+  }catch(error){add("۹. نمایش در جدول",false,error?.message||String(error))}
+ }catch(error){
+  if(!results.some(r=>r.name==="۳. اتصال مرورگر به LBank"&&!r.ok)&&!results.some(r=>r.name==="۵. وضعیت HTTP"&&!r.ok)&&!results.some(r=>r.name==="۶. تبدیل JSON"&&!r.ok)&&!results.some(r=>r.name==="۷. کد داخلی API"&&!r.ok)&&!results.some(r=>r.name==="۸. استخراج نمادها و قیمت‌ها"&&!r.ok)){
+   add("نتیجه آزمایش",false,error?.message||String(error));
+  }
+ }
  host.innerHTML=results.map(r=>"<div style='padding:7px 0;border-bottom:1px solid var(--line)'><b style='color:"+(r.ok?"var(--g)":"var(--r)")+"'>"+(r.ok?"✓ ":"✕ ")+esc(r.name)+"</b><div style='overflow-wrap:anywhere'>"+esc(r.detail)+"</div></div>").join("");
  button.disabled=false;button.textContent="اجرای دوباره تست‌ها";
 }
