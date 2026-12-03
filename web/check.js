@@ -21,7 +21,12 @@ for (const required of [
   "/api/v3/market/symbols",
   "/api/v3/market/kline",
   "lbankLoadSymbols",
-  "lbankLoadChart"
+  "lbankLoadChart",
+  "effectiveRefreshMs",
+  "scheduleRefresh",
+  "intervalMessage",
+  "min=\"1\"",
+  "max=\"3600\""
 ]) {
   if (!html.includes(required)) throw new Error("Missing required web feature marker: " + required);
 }
@@ -34,4 +39,6 @@ if (html.includes("getBybit") || html.includes("bybit.com") || html.includes("By
 for (const legacy of ["connectLbankStream", "startLbankStream", "lbankSocket", "wss://openapi.lbank.com"]) {
   if (html.includes(legacy)) throw new Error("Legacy LBank WebSocket implementation remains: " + legacy);
 }
-console.log("Web application syntax, LBank REST integration, and required feature checks passed.");
+if (html.includes("PRICE_REFRESH_MS") || html.includes("setInterval(refresh,5000)")) throw new Error("Fixed refresh interval remains instead of the user setting.");
+if (!html.includes("scheduleRefresh();persist()")) throw new Error("Changing the refresh interval must persist and reschedule polling.");
+console.log("Web application syntax, LBank REST integration, and configurable refresh interval checks passed.");
