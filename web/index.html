@@ -72,14 +72,10 @@ function lbankList(response){
  if(Array.isArray(response?.list))return response.list;
  return [];
 }
-function lbankTimestampNs(){
- // The native Signal Trade client sends microsecondsSinceEpoch * 1000.
- // Appending six zeroes to the millisecond epoch keeps the nanosecond unit exact.
- return String(Date.now())+"000000";
-}
 async function lbankRequest(path,body){
- const url="https://openapi.lbank.com"+path;
- const timestampNs=lbankTimestampNs();
+ const proxyBase=String(window.LBANK_PROXY_URL||"").trim().replace(/\\/+$/,"");
+ if(!proxyBase)throw Error("نشانی واسط LBank هنوز پیکربندی نشده است؛ ابتدا Cloudflare Worker باید منتشر شود.");
+ const url=proxyBase+path;
  const controller=new AbortController();
  const timeoutId=setTimeout(()=>controller.abort(),25000);
  let response;
@@ -88,8 +84,7 @@ async function lbankRequest(path,body){
    method:"POST",
    headers:{
     "Content-Type":"application/json",
-    "Accept":"application/json",
-    "ex-timestamp":timestampNs
+    "Accept":"application/json"
    },
    body:JSON.stringify(body),
    signal:controller.signal
