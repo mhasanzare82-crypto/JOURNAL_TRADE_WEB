@@ -31,7 +31,7 @@ jobs:
           node-version: 22
       - name: Validate web application JavaScript
         run: node web/check.js
-      - name: Test LBank futures feed parser and request contract
+      - name: Test LBank futures WebSocket ticker parser and REST chart request
         run: node web/lbank-feed.test.js
       - name: Install Chromium browser test dependency
         run: |
