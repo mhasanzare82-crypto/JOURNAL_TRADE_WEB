@@ -110,7 +110,7 @@ async function runMarketDiagnostics(){
    typeof window.LBankFeed.fetchAll==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
    "ماژول LBank بارگذاری شده و توابع دریافت و پردازش در دسترس هستند.");
   const proxyUrl=String(window.JOURNAL_LBANK_PROXY_URL||"").trim();
-  requireStage(/^https:\/\//i.test(proxyUrl),
+  requireStage(/^https:\/\//i.test(proxyUrl)||/^http:\/\/127\.0\.0\.1(?::\\d+)?$/i.test(proxyUrl),
    proxyUrl?"آدرس امن واسط تنظیم شده است: "+proxyUrl:"آدرس Cloudflare Worker تنظیم نشده است؛ LBANK_PROXY_URL باید HTTPS باشد.");
   window.LBankFeed.resetDiagnostics();
   const contracts=await window.LBankFeed.fetchLinearUsdtSymbols();
@@ -147,9 +147,9 @@ async function runMarketDiagnostics(){
    item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
   $("search").value=oldSearch;
   renderQuotes();
+  try{persist()}catch(storageError){throw new Error("ذخیره وضعیت برنامه ناموفق بود: "+(storageError.message||storageError))}
   requireStage(storedCount===quotes.length&&rows.length>1,
    "قیمت‌های ذخیره‌شده: "+storedCount+"؛ ردیف‌های دارای قیمت در جدول: "+rows.length+"؛ قراردادها: "+contracts.length+".");
-  try{persist()}catch(storageError){throw new Error("ذخیره وضعیت برنامه ناموفق بود: "+(storageError.message||storageError))}
  }catch(error){
   if(stageIndex<stages.length&&(!results.length||results[results.length-1].ok))fail(error.message||String(error));
   while(stageIndex<stages.length)results.push({name:stages[stageIndex++],ok:null,detail:"به‌دلیل شکست مرحله قبلی اجرا نشد."});
