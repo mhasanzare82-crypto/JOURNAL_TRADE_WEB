@@ -8,3 +8,8 @@
 .goal-fields>.field{min-width:0}
 .goal-fields>.field label{min-height:2.5em;line-height:1.35}
 @media(max-width:520px){.goal-fields{gap:4px}.goal-fields>.field label{font-size:9px;min-height:3em}.goal-fields .unit-input input{font-size:10px;padding:6px 21px 6px 3px}.goal-fields .unit-input span{inset-inline-end:5px;font-size:9px}}
+
+/* Goal gauges use a fixed midpoint for the zero reference. */
+.goal-progress{position:relative;overflow:hidden}
+.goal-progress .goal-zero-label{height:auto!important;line-height:1.4;pointer-events:none}
+.goal-fields>.field{width:100%;max-width:100%}
