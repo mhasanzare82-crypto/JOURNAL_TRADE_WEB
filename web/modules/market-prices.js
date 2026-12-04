@@ -1,5 +1,5 @@
 export function createMarketPrices(deps) {
- const { $, S, norm, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState } = deps;
+ const { $, S, num, norm, priceShape, quote, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState } = deps;
  function marketCategoryState(){ensureMarketCategoryState();return S.settings.marketCategories}
  function marketCategoryOptions(symbol){
   const selected=marketCategoryState().assignments[norm(symbol)]||"";
@@ -61,5 +61,15 @@ export function createMarketPrices(deps) {
   };
   renderMarketCategoryManager();
  }
- return { renderQuotes, bindMarketCategories, renderMarketCategoryManager };
+function marketPriceGroups(){
+ const symbols=[...new Set(S.quotes.filter(q=>q&&q.symbol&&num(q.price)>0).map(q=>norm(q.symbol)))],groups=new Map();
+ symbols.forEach(symbol=>{
+  const q=quote(symbol)||S.quotes.find(item=>norm(item.symbol)===symbol&&num(item.price)>0);
+  if(!q)return;const shape=priceShape(q.price,q.priceText);if(!shape)return;
+  if(!groups.has(shape.key))groups.set(shape.key,{...shape,assets:[]});
+  groups.get(shape.key).assets.push({symbol:q.symbol,price:q.price,priceText:q.priceText||String(q.price)});
+ });
+ return [...groups.values()].sort((a,b)=>a.integerDigits-b.integerDigits||a.fractionDigits-b.fractionDigits);
+}
+ return { renderQuotes, bindMarketCategories, renderMarketCategoryManager, marketPriceGroups };
 }
