@@ -237,7 +237,7 @@ for (const required of ['id="settingPersianDigits"', 'نمایش اعداد به
   if (!html.includes(required)) throw new Error("Persian digit display setting is missing: " + required);
 }
 if (!app.includes('numberDisplay.install()') || !app.includes('displayLocale=()=>S.settings.persianDigits?"fa-IR":"en-US"') ||
-    !settings.includes('numberDisplay.refresh()') || !core.includes('asciiDigits')) {
+    !settings.includes('numberDisplay.refresh()') || !core.includes('asciiDigits') || !numberDisplaySource.includes('input.type="text"') || !numberDisplaySource.includes('input.addEventListener("input"') || !core.includes('S.settings.persianDigits=S.settings.persianDigits===true')) {
   throw new Error("Persian digit display must initialize, persist, format values, and parse Persian numeric input.");
 }
 const settingsStart = html.indexOf('<section id="settings"');
