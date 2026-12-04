@@ -8,6 +8,7 @@
   const DEFAULT_TIMEOUT_MS = 15000;
   const quotesBySymbol = new Map();
   let linearSymbolsCache = null;
+  let snapshotLoaded = false;
   const diagnostics = {
     connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
     rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
@@ -19,6 +20,7 @@
     close();
     quotesBySymbol.clear();
     linearSymbolsCache = null;
+    snapshotLoaded = false;
     Object.assign(diagnostics, {
       connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
       rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
@@ -106,6 +108,43 @@
       chunks.push(pairs.slice(i, i + MAX_PAIRS_PER_TOPIC));
     }
     return chunks;
+  }
+
+  async function loadTickerSnapshot(pairs, options) {
+    const chunks = [];
+    for (let i = 0; i < pairs.length; i += 100) {
+      chunks.push(pairs.slice(i, i + 100));
+    }
+    const quotes = [];
+    for (const group of chunks) {
+      const payload = await request("/api/v3/market/tickers", {
+        category: "linear",
+        symbols: group
+      }, options);
+      rowsFromPayload(payload).forEach(item => {
+        const symbol = String(item && item.symbol || "").trim().toUpperCase();
+        if (!symbol || !group.includes(symbol)) return;
+        const last = validPrice(item.lastPrice);
+        const mark = validPrice(item.markPrice);
+        const price = last || mark;
+        if (!price) return;
+        const timestamp = Number(item.ts || item.timestamp) || Date.now();
+        const updatedAt = new Date(timestamp).toISOString();
+        quotes.push({
+          symbol,
+          description: symbol + " · LBank Perpetual",
+          source: "LBank Perpetual",
+          price,
+          priceKind: last ? "Last Price" : "Mark Price",
+          currency: "USDT",
+          updatedAt,
+          receivedAt: updatedAt,
+          status: "Live",
+          markPrice: mark || null
+        });
+      });
+    }
+    return quotes;
   }
 
   function clearPing() {
@@ -253,10 +292,16 @@
     const cached = Array.from(quotesBySymbol.values())
       .filter(row => pairs.includes(row.symbol));
     if (socket && socket.readyState === 1 && cached.length) return cached;
-    const rows = await connect(pairs, config);
-    const selected = rows.filter(row => pairs.includes(row.symbol));
+    if (!snapshotLoaded) {
+      const snapshot = await loadTickerSnapshot(pairs, config);
+      snapshot.forEach(row => quotesBySymbol.set(row.symbol, row));
+      snapshotLoaded = true;
+    }
+    await connect(pairs, config);
+    const selected = Array.from(quotesBySymbol.values())
+      .filter(row => pairs.includes(row.symbol));
     if (!selected.length) {
-      throw new Error("LBank هنوز برای نمادهای درخواستی قیمت معتبری ارسال نکرده است: " + pairs.join(", "));
+      throw new Error("LBank برای نمادهای درخواستی قیمت معتبری ارسال نکرد: " + pairs.join(", "));
     }
     return selected;
   }
