@@ -8,21 +8,15 @@ import { createSettingsBackup } from "./modules/settings-backup.js";
 import { createMarketPrices } from "./modules/market-prices.js";
 import { createPersistence } from "./modules/core.js";
 import { createMarketDiagnostics } from "./modules/market-diagnostics.js";
-import { num, fmt, esc, norm, now, dir, priceShape, gross, fees, openNet, risk, reward, ratio } from "./modules/core.js";
+import { createMarketQuotes } from "./modules/market-quotes.js";
+import { num, fmt, esc, norm, now, dir, priceShape, gross, fees, openNet, risk, reward, ratio, ensureMarketCategoryState as normalizeMarketCategoryState } from "./modules/core.js";
 "use strict";
 const KEY="journalTrade.web.v1",S={trades:[],quotes:[],settings:{precision:2,interval:null,marketCategories:{groups:[],assignments:{}}},goals:{dailyTarget:100,dailyTargetPct:0,dailyActual:0,dailyActualPct:0,weeklyTarget:500,weeklyTargetPct:0,weeklyActual:0,weeklyActualPct:0,monthlyTarget:2000,monthlyTargetPct:0,monthlyActual:0,monthlyActualPct:0},selected:null,timer:null,busy:false,lbankSymbols:[],lbankMeta:new Map(),lbankError:"",lbankLastSuccessAt:0,lbankFailures:0};
 const $=id=>document.getElementById(id),fmtValue=(v,d=S.settings.precision)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:Math.max(0,Math.min(10,Number(d)||0))}):"—",fmtAssetValue=(v,symbol)=>{const q=quote(symbol),shape=priceShape(v,q&&q.priceText),rules=S.settings.precisionRules||{},raw=shape&&rules[shape.key],digits=Number(raw);return Number.isInteger(digits)&&digits>=0&&digits<=10&&Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):fmtValue(v)};
-function quote(symbol){return S.quotes.filter(q=>norm(q.symbol)===norm(symbol)&&q.price>0).sort((a,b)=>(Number(fresh(b))-Number(fresh(a)))||((a.source==="LBank Perpetual"?0:1)-(b.source==="LBank Perpetual"?0:1)))[0]}
-function fresh(q){return !!q&&Date.now()-new Date(q.updatedAt).getTime()<=30000}
-function ensureMarketCategoryState(){
- const current=S.settings.marketCategories&&typeof S.settings.marketCategories==="object"?S.settings.marketCategories:{};
- const groups=Array.isArray(current.groups)?current.groups:[];
- const validGroups=groups.filter(item=>item&&typeof item.id==="string"&&typeof item.name==="string"&&item.name.trim()).map(item=>({id:item.id,name:item.name.trim(),color:/^#[0-9a-f]{6}$/i.test(item.color||"")?item.color:"#3985ff"}));
- const validIds=new Set(validGroups.map(item=>item.id)),assignments=current.assignments&&typeof current.assignments==="object"&&!Array.isArray(current.assignments)?current.assignments:{},cleanAssignments={};
- Object.entries(assignments).forEach(([symbol,id])=>{const key=norm(symbol);if(key&&validIds.has(id))cleanAssignments[key]=id});
- S.settings.marketCategories={groups:validGroups,assignments:cleanAssignments};
-}
+const ensureMarketCategoryState=()=>normalizeMarketCategoryState(S,norm);
 const {persist,load}=createPersistence({KEY,S,num,now,ensureMarketCategoryState});
+const marketQuotes=createMarketQuotes({S,norm});
+const {quote,fresh,quoteAge}=marketQuotes;
 const marketPrices=createMarketPrices({$,S,num,norm,priceShape,quote,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState});
 const {renderQuotes,bindMarketCategories,marketPriceGroups}=marketPrices;
 const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
@@ -42,7 +36,6 @@ const navigation=createNavigation({$,render,renderTrades,renderHistory,report,re
 show=navigation.show;
 const {bindNavigation}=navigation;
 
-function quoteAge(q){const stamp=Date.parse(q.receivedAt||q.updatedAt||"");if(!Number.isFinite(stamp))return "نامشخص";const seconds=Math.max(0,Math.floor((Date.now()-stamp)/1000));return seconds===0?"همین الان":seconds.toLocaleString("fa-IR")+" ثانیه پیش"}
 
 function render(){renderQuotes();renderPrecisionSamples();renderTrades();renderStats();renderGoalRange();report();renderPerformanceCalendar();renderPerformanceChart()}
 
