@@ -4,13 +4,13 @@ const html = fs.readFileSync("web/index.html", "utf8");
 const feed = fs.readFileSync("web/lbank-feed.js", "utf8");
 const config = fs.readFileSync("web/lbank-config.js", "utf8");
 const worker = fs.readFileSync("worker/src/index.mjs", "utf8");
-const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)];
 if (scripts.length !== 1) throw new Error("Expected exactly one inline application script.");
 new vm.Script(scripts[0][1], { filename: "web/index.html" });
 new vm.Script(feed, { filename: "web/lbank-feed.js" });
 new vm.Script(config, { filename: "web/lbank-config.js" });
 
-const all = html + "\\n" + feed + "\\n" + config + "\\n" + worker;
+const all = html + "\n" + feed + "\n" + config + "\n" + worker;
 for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
@@ -20,12 +20,12 @@ for (const required of [
   "/api/v3/market/tickers-full", 'category: "linear"',
   "effectiveRefreshMs", "scheduleRefresh",
   "intervalMessage", 'min="1"', 'max="3600"',
-  "JOURNAL_LBANK_PROXY_URL", "CLOUDFLARE Worker",
+  "JOURNAL_LBANK_PROXY_URL", "Cloudflare Worker",
   "نمایش قیمت‌های دریافتی در جدول"
 ]) {
   if (!all.includes(required)) throw new Error("Missing required implementation marker: " + required);
 }
-if (/https:\\/\\/openapi\\.lbank\\.com/.test(feed) || /https:\\/\\/openapi\\.lbank\\.com/.test(html)) {
+if (/https:\/\/openapi\.lbank\.com/.test(feed) || /https:\/\/openapi\.lbank\.com/.test(html)) {
   throw new Error("Browser code must never call LBank directly.");
 }
 if (!feed.includes('fetchImpl(proxyBase + "/api/lbank"')) {
