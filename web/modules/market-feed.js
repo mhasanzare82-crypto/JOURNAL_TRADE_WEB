@@ -89,7 +89,8 @@ export function createMarketFeed(deps) {
   if(S.busy)return;
   S.busy=true;
   try{
-   const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);
+   const [lbankResult,biquoteResult]=await Promise.allSettled([getLbank(),getBiQuote()]);
+   const cmcResult=lbankResult.status==="fulfilled"?(await Promise.allSettled([getCoinMarketCapCached()]))[0]:{status:"rejected",reason:new Error("LBank symbols unavailable for CoinMarketCap mapping")};
    const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
    if(lbankResult.status==="fulfilled"){
     lbankResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
