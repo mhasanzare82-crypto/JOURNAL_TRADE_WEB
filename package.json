@@ -1,0 +1,57 @@
+{
+  "name": "journal-trade-desktop",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Journal Trade Windows desktop application",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test:web": "node web/check.js && node web/lbank-feed.test.js",
+    "prepare:web": "node web/update-lbank-symbols.cjs",
+    "build:win": "npm run prepare:web && npm run test:web && electron-builder --win nsis portable --x64",
+    "postinstall": "electron-builder install-app-deps"
+  },
+  "devDependencies": {
+    "electron": "^39.2.7",
+    "electron-builder": "^26.0.12"
+  },
+  "dependencies": {
+    "better-sqlite3": "^12.4.1"
+  },
+  "build": {
+    "appId": "com.mhasanzare82.journaltrade",
+    "productName": "Journal Trade",
+    "asar": true,
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "electron/**/*",
+      "web/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "artifactName": "${productName}-${version}-${arch}-${target}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-${arch}-portable.${ext}"
+    }
+  }
+}
