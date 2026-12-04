@@ -48,6 +48,14 @@ class FakeWebSocket {
   }
 }
 
+async function waitForSocket(index) {
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    if (FakeWebSocket.instances[index]) return FakeWebSocket.instances[index];
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  throw new Error("Fake WebSocket instance was not created.");
+}
+
 async function main() {
   const request = feed.request;
   let chartRequest;
@@ -71,7 +79,7 @@ async function main() {
     timeoutMs: 1000,
     fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
-  const ws = FakeWebSocket.instances[0];
+  const ws = await waitForSocket(0);
   assert.equal(ws.url, "wss://openapi.lbank.com/wss/openapi/public");
   ws.open();
   const subscription = JSON.parse(ws.sent[0]);
@@ -125,7 +133,7 @@ async function main() {
     timeoutMs: 1000,
     fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
-  const manySocket = FakeWebSocket.instances[1];
+  const manySocket = await waitForSocket(1);
   manySocket.open();
   const manySubscription = JSON.parse(manySocket.sent[0]);
   assert.equal(manySubscription.tps.length, 3);
