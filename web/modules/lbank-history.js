@@ -315,7 +315,11 @@ export function createLbankHistory({ $ }) {
       el("lbankHistoryStart").value = localDateValue(startDate.getTime());
     }
     if (el("lbankHistoryEnd") && !el("lbankHistoryEnd").value) el("lbankHistoryEnd").value = end;
-    try { await ensureDb(); await refreshSummary(); }
+    try {
+      await ensureDb();
+      if (globalThis.navigator?.storage?.persist) await globalThis.navigator.storage.persist();
+      await refreshSummary();
+    }
     catch (error) { setText("lbankHistoryStatus", error.message); }
     toggleButtons();
   }
