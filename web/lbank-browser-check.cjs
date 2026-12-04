@@ -58,6 +58,15 @@ async function main() {
     console.log("PASS: Browser loaded the bundled LBank symbol list, subscribed all active futures symbols directly over WebSocket, and received GOLDUSDT. Current ticker coverage: " +
       JSON.stringify(result));
     await page.evaluate(() => window.LBankFeed.close());
+  } catch (error) {
+    try {
+      const diagnostics = await page.evaluate(() =>
+        window.LBankFeed && window.LBankFeed.getDiagnostics
+          ? window.LBankFeed.getDiagnostics() : null
+      );
+      console.error("LBank WebSocket diagnostics at failure: " + JSON.stringify(diagnostics));
+    } catch (_) {}
+    throw error;
   } finally {
     await browser.close();
     server.close();
