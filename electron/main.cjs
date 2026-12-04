@@ -90,7 +90,7 @@ ipcMain.handle("journal:save", (_event, state) => {
 function validateMarketRequest(input) {
   if (!input || typeof input !== "object") throw new TypeError("Invalid market request.");
   const url = new URL(String(input.url || ""));
-  if (url.protocol !== "https:" || url.username || url.password) {
+  if (url.protocol !== "https:" || url.username || url.password || (url.port && url.port !== "443")) {
     throw new Error("Only HTTPS market endpoints are permitted.");
   }
   const allowedPath = MARKET_HOSTS.get(url.hostname);
