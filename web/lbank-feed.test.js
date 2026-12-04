@@ -99,8 +99,45 @@ async function main() {
   assert.equal(fallback[0].priceKind, "Mark Price");
   assert.equal(feed.parseTickerMessage({ data: { s: "BTCUSDT", p: "0", m: "0" } }, 1).length, 0);
 
+  const symbolList = await feed.getLinearUsdtSymbols({
+    fetchImpl: async (url, options) => ({
+      ok: true,
+      json: async () => ({ code: 200, data: { list: [
+        { symbol: "GOLDUSDT", status: "online", state: 1, quoteCoin: "USDT" },
+        { symbol: "SILVERUSDT", status: "online", state: 1, quoteCoin: "USDT" },
+        { symbol: "BTCUSDT", status: "online", state: 1, quoteCoin: "USDT" },
+        { symbol: "OFFLINEUSDT", status: "offline", state: 1, quoteCoin: "USDT" },
+        { symbol: "HALTEDUSDT", status: "online", state: 0, quoteCoin: "USDT" },
+        { symbol: "ETHBTC", status: "online", state: 1, quoteCoin: "BTC" }
+      ] } })
+    })
+  });
+  assert.deepEqual(Array.from(symbolList), ["BTCUSDT", "GOLDUSDT", "SILVERUSDT"]);
+
   feed.close();
-  console.log("PASS: direct LBank V3 futures WebSocket subscription, live ticker parsing, mark-price fallback, and preserved chart REST request.");
+  feed.resetDiagnostics();
+  const manyPairs = Array.from({ length: 65 }, (_, index) => "COIN" + index + "USDT");
+  const manyPending = feed.fetchAll({
+    WebSocketImpl: FakeWebSocket,
+    pairs: manyPairs,
+    now: () => 1700000000123,
+    timeoutMs: 1000
+  });
+  const manySocket = FakeWebSocket.instances[1];
+  manySocket.open();
+  const manySubscription = JSON.parse(manySocket.sent[0]);
+  assert.equal(manySubscription.tps.length, 3);
+  assert.deepEqual(manySubscription.tps.map(topic => topic.p.pairs.length), [30, 30, 5]);
+  assert.equal(manySubscription.tps[0].ch, "linear");
+  manySocket.message({
+    tps: { t: "tick", ch: "linear", p: { pairs: ["COIN0USDT"] } },
+    data: { s: "COIN0USDT", p: "1.25", m: "1.24", t: 1700000000123 }
+  });
+  const manyQuotes = await manyPending;
+  assert.equal(manyQuotes[0].symbol, "COIN0USDT");
+  assert.equal(feed.getDiagnostics().subscribedPairs.length, 65);
+  feed.close();
+  console.log("PASS: direct LBank V3 futures WebSocket, all active USDT futures symbol discovery, 30-pair subscription batching, ticker parsing, mark-price fallback, and REST chart request.");
 }
 
 main().catch(error => {
