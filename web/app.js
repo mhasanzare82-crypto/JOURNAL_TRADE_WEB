@@ -212,7 +212,7 @@ function ensureMarketCategoryState(){
  S.settings.marketCategories={groups:validGroups,assignments:cleanAssignments};
 }
 const {persist,load}=createPersistence({KEY,S,num,now,ensureMarketCategoryState});
-const marketPrices=createMarketPrices({$,S,norm,esc,fmtAssetValue,fresh,quoteAge,persist});
+const marketPrices=createMarketPrices({$,S,norm,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState});
 const {renderQuotes,bindMarketCategories}=marketPrices;
 
 function quoteAge(q){const stamp=Date.parse(q.receivedAt||q.updatedAt||"");if(!Number.isFinite(stamp))return "نامشخص";const seconds=Math.max(0,Math.floor((Date.now()-stamp)/1000));return seconds===0?"همین الان":seconds.toLocaleString("fa-IR")+" ثانیه پیش"}
