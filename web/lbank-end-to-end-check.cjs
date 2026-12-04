@@ -39,14 +39,14 @@ async function main() {
     await page.locator('[data-page="marketPrices"]').click();
     await page.locator("#runMarketDiagnostics").click();
     await page.waitForFunction(() =>
-      document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست همه نمادهای LBank"),
+      document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست ۸ مرحله‌ای LBank"),
       null, { timeout: 60000 }
     );
     const report = await page.locator("#marketDiagnostics").innerText();
     console.log("INTEGRATED LBank APP DIAGNOSTIC REPORT:\n" + report);
     const passedStages = (report.match(/✓/g) || []).length;
     if (!report.includes("8/8 مرحله موفق") || passedStages < 8 || report.includes("✕")) {
-      throw new Error("The integrated LBank app diagnostic did not pass all seven stages.");
+      throw new Error("The integrated LBank app diagnostic did not pass all eight stages.");
     }
     console.log("PASS: real LBank all-linear-tickers data passed API, parsing, GOLDUSDT, multi-symbol, app-state, and DOM rendering checks.");
   } finally {
