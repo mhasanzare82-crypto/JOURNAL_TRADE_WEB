@@ -57,30 +57,39 @@ export function createTypography({ $, S, persist }) {
     return S.settings.typography;
   }
 
+  function cssFamily(value) {
+    return ["system-ui", "serif", "sans-serif", "monospace"].includes(value)
+      ? value
+      : '"' + value.replace(/"/g, "\\\\\"") + '"';
+  }
+
   function apply() {
     const value = settings();
     const root = document.documentElement;
-    root.style.setProperty("--font-persian-text", value.persianText);
-    root.style.setProperty("--font-english-text", value.englishText);
-    root.style.setProperty("--font-persian-numbers", value.persianNumbers);
-    root.style.setProperty("--font-english-numbers", value.englishNumbers);
+    root.style.setProperty("--font-persian-text", cssFamily(value.persianText));
+    root.style.setProperty("--font-english-text", cssFamily(value.englishText));
+    root.style.setProperty("--font-persian-numbers", cssFamily(value.persianNumbers));
+    root.style.setProperty("--font-english-numbers", cssFamily(value.englishNumbers));
   }
 
   function appendTextRun(fragment, text) {
     if (!text) return;
-    if (PERSIAN_RE.test(text)) {
-      const span = document.createElement("span");
-      span.className = "typography-persian-text";
-      span.textContent = text;
-      fragment.appendChild(span);
-    } else if (LATIN_RE.test(text)) {
-      const span = document.createElement("span");
-      span.className = "typography-english-text";
-      span.textContent = text;
-      fragment.appendChild(span);
-    } else {
-      fragment.appendChild(document.createTextNode(text));
-    }
+    const runs = text.match(/[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]+|[A-Za-z]+|[^\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FFA-Za-z]+/g) || [text];
+    runs.forEach(run => {
+      if (PERSIAN_RE.test(run)) {
+        const span = document.createElement("span");
+        span.className = "typography-persian-text";
+        span.textContent = run;
+        fragment.appendChild(span);
+      } else if (LATIN_RE.test(run)) {
+        const span = document.createElement("span");
+        span.className = "typography-english-text";
+        span.textContent = run;
+        fragment.appendChild(span);
+      } else {
+        fragment.appendChild(document.createTextNode(run));
+      }
+    });
   }
 
   function formatTextNode(node) {
