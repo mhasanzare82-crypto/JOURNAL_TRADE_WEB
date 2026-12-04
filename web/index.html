@@ -77,9 +77,8 @@ async function lbankRequest(path,body){
  return window.LBankFeed.request(path,body,{fetchImpl:fetch.bind(window)});
 }
 async function getLbank(){
- const pairs=await window.LBankFeed.getLinearUsdtSymbols({fetchImpl:fetch.bind(window)});
- const quotes=await window.LBankFeed.fetchAll({pairs,fetchImpl:fetch.bind(window)});
- S.lbankSymbols=pairs;
+ const quotes=await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)});
+ S.lbankSymbols=quotes.map(item=>item.symbol);
  S.lbankLastSuccessAt=Date.now();
  S.lbankFailures=0;
  S.lbankError="";
@@ -88,102 +87,63 @@ async function getLbank(){
 async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
- button.disabled=true;button.textContent="در حال اجرای تست درخواست یک‌جای LBank…";
- host.textContent="فهرست کامل قراردادهای فعال USDT Perpetual دریافت و در یک پیام اشتراک ارسال می‌شود.";
+ button.disabled=true;button.textContent="در حال آزمایش دریافت همه قیمت‌ها از LBank…";
+ host.textContent="در حال ارسال یک درخواست مستقیم برای تمام تیکرهای بازار USDT Perpetual.";
  const results=[];
  const stages=[
   "بارگذاری سرویس مستقیم LBank",
-  "دریافت فهرست تمام قراردادهای فعال USDT Perpetual",
-  "برقراری یک اتصال WebSocket مستقیم",
-  "ارسال یک پیام اشتراک شامل تمام نمادها",
-  "دریافت پیام خام از LBank",
-  "دریافت تأیید درخواست اشتراک یک‌جا",
-  "دریافت و اعتبارسنجی قیمت واقعی GOLDUSDT",
-  "دریافت قیمت از چند قرارداد و ادامه جریان زنده",
-  "ثبت قیمت‌ها و گزارش نمادهای فاقد تیکر",
-  "نمایش چند نماد دریافتی از LBank در جدول"
+  "ارسال دقیقاً یک درخواست برای تمام قراردادهای خطی",
+  "دریافت پاسخ کامل بازار از LBank",
+  "اعتبارسنجی قیمت واقعی GOLDUSDT",
+  "اعتبارسنجی قیمت چند قرارداد USDT Perpetual",
+  "ثبت قیمت‌ها در وضعیت برنامه",
+  "نمایش قیمت‌های دریافتی در جدول"
  ];
  let stageIndex=0;
  const pass=detail=>{results.push({name:stages[stageIndex],ok:true,detail});stageIndex++};
  const fail=detail=>{results.push({name:stages[stageIndex],ok:false,detail});stageIndex++};
  const requireStage=(condition,detail)=>{if(!condition){fail(detail);throw new Error(detail)}pass(detail)};
- const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  try{
-  requireStage(!!window.LBankFeed&&typeof window.LBankFeed.getLinearUsdtSymbols==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
-   "ماژول دریافت قیمت و ابزار تشخیص بارگذاری شده‌اند.");
+  requireStage(!!window.LBankFeed&&typeof window.LBankFeed.fetchAll==="function"&&
+   typeof window.LBankFeed.resetDiagnostics==="function",
+   "ماژول دریافت مستقیم قیمت LBank بارگذاری شده است.");
   window.LBankFeed.resetDiagnostics();
-  const symbols=await window.LBankFeed.getLinearUsdtSymbols({fetchImpl:fetch.bind(window)});
-  requireStage(symbols.length>2&&symbols.includes("GOLDUSDT"),
-   "تعداد قراردادهای فعال USDT Perpetual: "+symbols.length+"؛ نمونه: "+symbols.slice(0,12).join("، "));
-  const quotes=await getLbank();
-  let diagnostics=window.LBankFeed.getDiagnostics();
-  requireStage(!!diagnostics.socketOpenedAt,
-   diagnostics.lastError||"اتصال مستقیم برقرار شد: "+window.LBankFeed.websocketUrl);
-  requireStage(diagnostics.subscriptionMessagesSent===1&&diagnostics.subscriptionTopicsSent===1&&
-   diagnostics.subscribedPairs.length===symbols.length&&diagnostics.expectedPairs===symbols.length,
-   "یک پیام اشتراک برای "+diagnostics.subscribedPairs.length+" نماد ارسال شد؛ تعداد پیام‌ها: "+
-   diagnostics.subscriptionMessagesSent+"؛ تعداد topic: "+diagnostics.subscriptionTopicsSent);
-  requireStage(diagnostics.rawMessageCount>0,
-   "تعداد پیام‌های خام دریافت‌شده: "+diagnostics.rawMessageCount);
-  let ackDeadline=Date.now()+15000;
-  while(Date.now()<ackDeadline){
-   diagnostics=window.LBankFeed.getDiagnostics();
-   if(diagnostics.subscriptionAckCount>0||diagnostics.subscriptionErrorCount>0)break;
-   await sleep(250);
-  }
-  requireStage(diagnostics.subscriptionAckCount>=1&&diagnostics.subscriptionErrorCount===0,
-   "تأیید اشتراک: "+diagnostics.subscriptionAckCount+"؛ خطای اشتراک: "+
-   diagnostics.subscriptionErrorCount+"؛ آخرین خطا: "+(diagnostics.lastError||"بدون خطا"));
-  let deadline=Date.now()+25000;
-  while(Date.now()<deadline){
-   diagnostics=window.LBankFeed.getDiagnostics();
-   if((diagnostics.tickerCounts.GOLDUSDT||0)>0)break;
-   await sleep(250);
-  }
-  let gold=(await window.LBankFeed.fetchAll({pairs:["GOLDUSDT"]})).find(item=>item.symbol==="GOLDUSDT");
-  diagnostics=window.LBankFeed.getDiagnostics();
+  const quotes=await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)});
+  const diagnostics=window.LBankFeed.getDiagnostics();
+  requireStage(diagnostics.requestsSent===1&&diagnostics.endpoint==="/api/v3/market/tickers-full"&&
+   diagnostics.category==="linear",
+   "یک درخواست POST به "+diagnostics.endpoint+" با category=linear ارسال شد.");
+  requireStage(diagnostics.responseTickerCount>2&&quotes.length>2,
+   "تیکرهای پاسخ LBank: "+diagnostics.responseTickerCount+"؛ قیمت‌های معتبر USDT: "+quotes.length);
+  const gold=quotes.find(item=>item.symbol==="GOLDUSDT");
   requireStage(!!gold&&Number(gold.price)>0,
-   gold?"قیمت واقعی GOLDUSDT: "+gold.price:
-   "تیکر GOLDUSDT دریافت نشد؛ نمادهای دارای تیکر: "+Object.keys(diagnostics.tickerCounts).join("، "));
-  const firstGoldCount=diagnostics.tickerCounts.GOLDUSDT||0;
-  deadline=Date.now()+12000;
-  while(Date.now()<deadline){
-   await sleep(250);
-   diagnostics=window.LBankFeed.getDiagnostics();
-   if((diagnostics.tickerCounts.GOLDUSDT||0)>firstGoldCount)break;
-  }
-  const latestQuotes=await window.LBankFeed.fetchAll({pairs:symbols});
-  diagnostics=window.LBankFeed.getDiagnostics();
-  const tickerSymbols=Object.keys(diagnostics.tickerCounts);
-  requireStage(tickerSymbols.length>1&&tickerSymbols.includes("GOLDUSDT"),
-   "نمادهای دارای تیکر واقعی: "+tickerSymbols.length+"؛ "+tickerSymbols.join("، "));
+   gold?"قیمت واقعی GOLDUSDT از LBank: "+gold.price:
+   "GOLDUSDT در پاسخ یافت نشد؛ نمونه نمادها: "+quotes.slice(0,15).map(item=>item.symbol).join("، "));
+  requireStage(quotes.filter(item=>item.symbol!=="GOLDUSDT").length>1,
+   "چند نماد دیگر نیز قیمت معتبر دریافت کردند: "+quotes.slice(0,12).map(item=>item.symbol).join("، "));
   const cache=new Map(S.quotes.map(item=>[item.source+"|"+norm(item.symbol),item]));
-  latestQuotes.forEach(item=>cache.set("LBank Perpetual|"+norm(item.symbol),item));
-  S.lbankSymbols=symbols;
+  quotes.forEach(item=>cache.set("LBank Perpetual|"+norm(item.symbol),item));
+  S.lbankSymbols=quotes.map(item=>item.symbol);
   S.lbankLastSuccessAt=Date.now();
   S.lbankFailures=0;
   S.lbankError="";
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
-  const lbankQuotes=S.quotes.filter(item=>item.source==="LBank Perpetual"&&
-   Number(item.price)>0&&tickerSymbols.includes(norm(item.symbol)));
-  requireStage(lbankQuotes.length===tickerSymbols.length,
-   "قیمت‌های ثبت‌شده: "+lbankQuotes.length+"؛ نمادهای دارای تیکر: "+tickerSymbols.length+
-   "؛ نمادهای فاقد تیکر: "+diagnostics.missingPairs.length);
+  requireStage(S.quotes.filter(item=>item.source==="LBank Perpetual"&&Number(item.price)>0).length===quotes.length,
+   "تعداد قیمت‌های LBank ثبت‌شده در برنامه: "+quotes.length);
   const oldSearch=$("search").value;
   $("search").value="";
   renderQuotes();
   const rows=Array.from($("quotes").querySelectorAll("tr")).filter(item=>
    item.cells.length>=4&&item.cells[2].textContent.trim()==="LBank Perpetual"&&
-   tickerSymbols.includes(item.cells[0].textContent.trim().toUpperCase())&&
    item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
   $("search").value=oldSearch;
   renderQuotes();
   requireStage(rows.length>1,
-   "تعداد ردیف‌های دارای قیمت واقعی LBank در جدول: "+rows.length);
-  try{persist()}catch(storageError){results.push({name:"ذخیره‌سازی وضعیت برنامه",ok:false,detail:storageError.message||String(storageError)})}
+   "ردیف‌های دارای قیمت واقعی LBank در جدول: "+rows.length);
+  try{persist()}catch(storageError){throw new Error("ذخیره وضعیت برنامه ناموفق بود: "+(storageError.message||storageError))}
  }catch(error){
   if(stageIndex<stages.length&&(!results.length||results[results.length-1].ok))fail(error.message||String(error));
-  while(stageIndex<stages.length){results.push({name:stages[stageIndex++],ok:null,detail:"به‌دلیل شکست مرحله قبلی اجرا نشد."})}
+  while(stageIndex<stages.length)results.push({name:stages[stageIndex++],ok:null,detail:"به‌دلیل شکست مرحله قبلی اجرا نشد."});
  }finally{
   const passed=results.filter(item=>item.ok===true).length;
   const failed=results.filter(item=>item.ok===false).length;
@@ -192,6 +152,7 @@ async function runMarketDiagnostics(){
   button.disabled=false;button.textContent="اجرای دوباره تست همه نمادهای LBank";
  }
 }
+
 async function getBiQuote(){
  const activeResponse=await fetch("https://biquote.io/api/active",{headers:{"Accept":"application/json"}});
  if(!activeResponse.ok)throw Error("BiQuote active HTTP "+activeResponse.status);
