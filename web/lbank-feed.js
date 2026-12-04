@@ -6,6 +6,27 @@
   const DEFAULT_PAIRS = ["GOLDUSDT", "SILVERUSDT"];
   const DEFAULT_TIMEOUT_MS = 15000;
   const quotesBySymbol = new Map();
+  const diagnostics = {
+    connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
+    rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
+    tickerCount: 0, firstTickerAt: null, lastTickerAt: null,
+    lastError: "", lastCloseCode: null, subscribedPairs: []
+  };
+
+  function resetDiagnostics() {
+    close();
+    quotesBySymbol.clear();
+    Object.assign(diagnostics, {
+      connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
+      rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
+      tickerCount: 0, firstTickerAt: null, lastTickerAt: null,
+      lastError: "", lastCloseCode: null, subscribedPairs: []
+    });
+  }
+
+  function getDiagnostics() {
+    return Object.assign({}, diagnostics, { subscribedPairs: diagnostics.subscribedPairs.slice() });
+  }
 
   let socket = null;
   let connectionPromise = null;
@@ -95,11 +116,16 @@
         if (settled) return;
         settled = true;
         if (timeout !== null) root.clearTimeout(timeout);
-        if (error) reject(error);
+        if (error) {
+          diagnostics.lastError = String(error && error.message || error);
+          reject(error);
+        }
         else resolve(value);
       };
 
       try {
+        diagnostics.connectionStartedAt = now();
+        diagnostics.subscribedPairs = pairs.slice();
         ws = new WebSocketImpl(WS_URL);
         socket = ws;
       } catch (error) {
@@ -116,7 +142,9 @@
 
       ws.onopen = () => {
         try {
+          diagnostics.socketOpenedAt = now();
           sendSubscription(ws, pairs, now);
+          diagnostics.subscriptionSentAt = now();
           clearPing();
           pingTimer = root.setInterval(() => {
             if (ws.readyState === 1) {
@@ -131,6 +159,9 @@
       };
 
       ws.onmessage = event => {
+        diagnostics.rawMessageCount += 1;
+        diagnostics.firstRawMessageAt = diagnostics.firstRawMessageAt || now();
+        diagnostics.lastRawMessageAt = now();
         let message;
         try {
           message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data));
@@ -147,15 +178,22 @@
         }
 
         const rows = parseTickerMessage(message, now());
+        if (rows.length) {
+          diagnostics.tickerCount += rows.length;
+          diagnostics.firstTickerAt = diagnostics.firstTickerAt || now();
+          diagnostics.lastTickerAt = now();
+        }
         rows.forEach(row => quotesBySymbol.set(row.symbol, row));
         if (rows.length) finish(null, Array.from(quotesBySymbol.values()));
       };
 
       ws.onerror = () => {
-        finish(new Error("ارتباط WebSocket مستقیم با LBank برقرار نشد."));
+        diagnostics.lastError = "ارتباط WebSocket مستقیم با LBank برقرار نشد.";
+        finish(new Error(diagnostics.lastError));
       };
 
       ws.onclose = event => {
+        diagnostics.lastCloseCode = event && event.code ? event.code : null;
         clearPing();
         if (socket === ws) socket = null;
         if (!settled) {
@@ -234,6 +272,8 @@
 
   root.LBankFeed = Object.freeze({
     request,
+    resetDiagnostics,
+    getDiagnostics,
     fetchAll,
     parseTickerMessage,
     close,
