@@ -254,7 +254,7 @@ if (all.includes('id="sampleGold"') || all.includes('id="sampleBitcoin"') ||
 if (all.includes('id="precision"') || all.includes('fmt(p,num($("precision").value))')) {
   throw new Error("Per-trade precision selector must not override the global display precision.");
 }
-if (!all.includes('fmt(f)+" $"') || !all.includes('fmt(p,2)+"٪"')) {
+if (!all.includes('fmt(f)+" $"') || !all.includes('fmt(actualPct,2)') || !all.includes('id="dailyActualPct"') || !all.includes('id="monthlyActualPct"')) {
   throw new Error("Dollar and percentage values must remain outside the global precision setting.");
 }
 if (!all.includes('width:min(100%,520px)') || !all.includes('نمونه قیمت واقعی') ||
