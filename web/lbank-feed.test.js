@@ -176,7 +176,7 @@ async function main() {
     fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
   const allSockets = [];
-  for (let index = 2; index < 59; index += 1) allSockets.push(await waitForSocket(index));
+  for (let index = 4; index < 61; index += 1) allSockets.push(await waitForSocket(index));
   allSockets.forEach(ws => ws.open());
   const allRequests = allSockets.map(ws => JSON.parse(ws.sent[0]));
   assert.equal(allRequests.length, 57);
