@@ -96,5 +96,5 @@ export function createMarketFeed(deps) {
    scheduleRefresh();
   }
  }
- return { getLbank, getBiQuote, refresh, scheduleRefresh, effectiveRefreshMs };
+ return { lbankRequest, getLbank, getBiQuote, refresh, scheduleRefresh, effectiveRefreshMs };
 }
