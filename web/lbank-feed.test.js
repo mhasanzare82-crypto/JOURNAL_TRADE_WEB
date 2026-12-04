@@ -115,7 +115,7 @@ async function main() {
     })
   });
   assert.equal(symbolList.length, 3);
-  assert.deepEqual(Array.from(symbolList), ["BTCUSDT", "GOLDUSDT", "SILVERUSDT"]);
+  assert.deepEqual(Array.from(symbolList), ["GOLDUSDT", "SILVERUSDT", "BTCUSDT"]);
 
   feed.close();
   feed.resetDiagnostics();
@@ -130,9 +130,10 @@ async function main() {
   const manySocket = await waitForSocket(1);
   manySocket.open();
   const manySubscription = JSON.parse(manySocket.sent[0]);
-  assert.equal(manySubscription.tps.length, 3);
-  assert.deepEqual(manySubscription.tps.map(topic => topic.p.pairs.length), [30, 30, 5]);
-  assert.equal(manySubscription.tps[0].ch, "linear");
+  const manySubscriptions = manySocket.sent.map(value => JSON.parse(value));
+  assert.equal(manySubscriptions.length, 3);
+  assert.deepEqual(manySubscriptions.map(message => message.tps[0].p.pairs.length), [30, 30, 5]);
+  assert.equal(manySubscriptions.every(message => message.tps.length === 1 && message.tps[0].ch === "linear"), true);
   manySocket.message({
     tps: { t: "tick", ch: "linear", p: { pairs: ["COIN0USDT"] } },
     data: { s: "COIN0USDT", p: "1.25", m: "1.24", t: 1700000000123 }
@@ -140,6 +141,7 @@ async function main() {
   const manyQuotes = await manyPending;
   assert.equal(manyQuotes[0].symbol, "COIN0USDT");
   assert.equal(feed.getDiagnostics().subscribedPairs.length, 65);
+  assert.equal(feed.getDiagnostics().subscriptionMessagesSent, 3);
   feed.close();
   console.log("PASS: direct LBank V3 futures WebSocket, all active USDT futures symbol discovery, 30-pair subscription batching, ticker parsing, mark-price fallback, and REST chart request.");
 }
