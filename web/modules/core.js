@@ -1,4 +1,5 @@
-export const num=v=>{const x=Number(String(v??"").replace(/,/g,""));return Number.isFinite(x)?x:0};
+const asciiDigits=value=>String(value??"").replace(/[۰-۹٠-٩]/g,char=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(char)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(char):"٠١٢٣٤٥٦٧٨٩".indexOf(char))).replace(/[٬,]/g,"").replace(/[٫]/g,".");
+export const num=v=>{const x=Number(asciiDigits(v));return Number.isFinite(x)?x:0};
 export const fmt=(v,d=4)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const norm=s=>String(s||"").toUpperCase().replace(/\.P$/,"").replace(/[\s/_-]/g,"").replace(/[^A-Z0-9]/g,"");
