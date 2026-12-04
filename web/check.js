@@ -70,10 +70,11 @@ if (!all.includes("scheduleRefresh();persist()")) {
 }
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
-  "runMarketDiagnostics", "نتیجه تست درخواست یک‌جای LBank",
-  "resetDiagnostics", "responseTickerCount", "acceptedQuoteCount", "requestsSent", "نمایش قیمت‌های دریافتی در جدول"
+  "runMarketDiagnostics", "Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCap()])",
+  'getLbank:marketFeed.getLbank', 'getBiQuote:marketFeed.getBiQuote',
+  'getCoinMarketCap:marketFeed.getCoinMarketCapCached', "BiQuote", "CoinMarketCap"
 ]) {
-  if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
+  if (!all.includes(required)) throw new Error("Missing independent diagnostic feature: " + required);
 }
 const manifest = JSON.parse(fs.readFileSync("web/lbank-symbols.json", "utf8"));
 if (!Array.isArray(manifest.symbols) || manifest.symbols.length <= 2 || !manifest.symbols.includes("GOLDUSDT")) {
