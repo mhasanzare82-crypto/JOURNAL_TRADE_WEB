@@ -109,7 +109,7 @@
       if (error && error.name === "AbortError") {
         throw new Error("درخواست LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
       }
-      throw new Error("ارتباط مستقیم با API عمومی LBank برقرار نشد: " +
+      throw new Error("ارتباط مستقیم با API عمومی LBank برقرار نشد؛ نسخه مرورگر ممکن است به‌دلیل محدودیت CORS مسدود شود، اما نسخه ویندوز از ارتباط داخلی Electron استفاده می‌کند: " +
         String(error && error.message || error));
     } finally {
       root.clearTimeout(timer);
