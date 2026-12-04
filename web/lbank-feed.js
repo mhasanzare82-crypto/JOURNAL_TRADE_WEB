@@ -6,6 +6,9 @@
   const DEFAULT_TIMEOUT_MS = 15000;
   const diagnostics = {
     requestsSent: 0,
+    symbolListRequestsSent: 0,
+    contractCount: 0,
+    symbolListEndpoint: "/api/v3/market/symbols",
     lastRequestAt: null,
     responseTickerCount: 0,
     acceptedQuoteCount: 0,
@@ -17,6 +20,9 @@
   function resetDiagnostics() {
     Object.assign(diagnostics, {
       requestsSent: 0,
+      symbolListRequestsSent: 0,
+      contractCount: 0,
+      symbolListEndpoint: "/api/v3/market/symbols",
       lastRequestAt: null,
       responseTickerCount: 0,
       acceptedQuoteCount: 0,
@@ -125,6 +131,39 @@
     return payload;
   }
 
+
+  function parseLinearUsdtSymbols(payload) {
+    const rows = rowsFromPayload(payload);
+    return Array.from(new Set(rows.filter(item => {
+      if (!item || !item.symbol) return false;
+      const symbol = String(item.symbol).trim().toUpperCase();
+      const status = String(item.status || "online").toLowerCase();
+      const stateOk = item.state === undefined || Number(item.state) === 1;
+      const categoryOk = !item.category || String(item.category).toLowerCase() === "linear";
+      const quoteOk = !item.quoteCoin || String(item.quoteCoin).toUpperCase() === "USDT";
+      return /^[A-Z0-9]+USDT$/.test(symbol) && status === "online" && stateOk && categoryOk && quoteOk;
+    }).map(item => String(item.symbol).trim().toUpperCase()))).sort();
+  }
+
+  async function fetchLinearUsdtSymbols(options) {
+    diagnostics.symbolListRequestsSent += 1;
+    let payload;
+    try {
+      payload = await request("/api/v3/market/symbols", { category: "linear" }, options || {});
+    } catch (error) {
+      diagnostics.lastError = String(error && error.message || error);
+      throw error;
+    }
+    const symbols = parseLinearUsdtSymbols(payload);
+    diagnostics.contractCount = symbols.length;
+    if (!symbols.length) {
+      const error = new Error("LBank هیچ قرارداد فعال USDT فیوچرز در پاسخ symbols برنگرداند.");
+      diagnostics.lastError = error.message;
+      throw error;
+    }
+    return symbols;
+  }
+
   async function getLinearUsdtSymbols(options) {
     const config = options || {};
     const fetchImpl = config.fetchImpl || root.fetch.bind(root);
@@ -181,6 +220,8 @@
   root.LBankFeed = Object.freeze({
     request,
     getLinearUsdtSymbols,
+    fetchLinearUsdtSymbols,
+    parseLinearUsdtSymbols,
     resetDiagnostics,
     getDiagnostics,
     fetchAll,
