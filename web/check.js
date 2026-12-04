@@ -51,7 +51,7 @@ if (!all.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
   throw new Error("LBank and BiQuote must refresh independently.");
 }
 for (const required of [
-  'const cmcResult=lbankResult.status==="fulfilled"?',
+  'const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);',
   'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
   'percent_change_1h', 'percent_change_24h', 'duplicates.add(symbol)',
   '5*60*1000', 'changeSource:"CoinMarketCap"',
@@ -291,6 +291,7 @@ for (const required of [
   }
 }
 const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
+if (!marketRenderer.includes('function valueForSort(item,key)') || !marketRenderer.includes('change1hPct') || !marketRenderer.includes('change24hPct')) throw new Error('Market sorting must read the available CMC percentage fields.');
 for (const marker of ['data-market-sort="symbol"','data-market-sort="change1h"','data-market-sort="change24h"','data-market-sort="description"','data-market-sort="source"','data-market-sort="price"','change1hPct','change24hPct','CoinMarketCap','/public-api/v3/cryptocurrency/listings/latest','limit=5000','5*60*1000']) {
   if (!all.includes(marker)) throw new Error("CoinMarketCap percentage/sorting feature is missing: " + marker);
 }
