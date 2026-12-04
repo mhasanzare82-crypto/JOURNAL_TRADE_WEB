@@ -282,6 +282,10 @@ for (const required of [
   }
 }
 const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
+for (const marker of ['data-market-sort="symbol"','data-market-sort="change1h"','data-market-sort="change4h"','data-market-sort="change24h"','data-market-sort="description"','data-market-sort="source"','data-market-sort="price"','change24hPct','oneHourReference','fourHourReference','MAX_CHANGE_CONCURRENCY=3','CHANGE_CACHE_MS=5*60*1000']) {
+  if (!all.includes(marker)) throw new Error("Market percentage/sorting feature is missing: " + marker);
+}
+
 if (!marketRenderer.includes('rows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
   throw new Error("Market category filtering must retain every matching quote row.");
 }
