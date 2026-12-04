@@ -26,67 +26,38 @@ const server = http.createServer((request, response) => {
 async function main() {
   await new Promise(resolve => server.listen(4173, "127.0.0.1", resolve));
   const browser = await chromium.launch({ headless: true });
-  let page;
   try {
-    page = await browser.newPage();
+    const page = await browser.newPage();
     page.on("console", message => {
       if (message.type() === "error") console.error("Browser console:", message.text());
     });
     page.on("pageerror", error => console.error("Browser page error:", error.message));
     await page.goto("http://127.0.0.1:4173/lbank-probe.html", { waitUntil: "load" });
     const result = await page.evaluate(async () => {
-      const symbols = await window.LBankFeed.getLinearUsdtSymbols();
-      const initialQuotes = await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 20000 });
-      const deadline = Date.now() + 15000;
-      let diagnostics = window.LBankFeed.getDiagnostics();
-      while (Date.now() < deadline) {
-        diagnostics = window.LBankFeed.getDiagnostics();
-        const tickers = Object.keys(diagnostics.tickerCounts);
-        if (tickers.includes("GOLDUSDT") && tickers.length > 1) break;
-        await new Promise(resolve => setTimeout(resolve, 250));
-      }
-      diagnostics = window.LBankFeed.getDiagnostics();
-      const tickerSymbols = Object.keys(diagnostics.tickerCounts);
-      const quotes = await window.LBankFeed.fetchAll({ pairs: symbols });
+      const quotes = await window.LBankFeed.fetchAll({ timeoutMs: 20000 });
+      const diagnostics = window.LBankFeed.getDiagnostics();
       return {
-        activeSymbolCount: symbols.length,
-        subscribedSymbolCount: diagnostics.subscribedPairs.length,
-        subscriptionMessageCount: diagnostics.subscriptionMessagesSent,
-        subscriptionTopicCount: diagnostics.subscriptionTopicsSent,
-        subscriptionAckCount: diagnostics.subscriptionAckCount,
-        subscriptionErrorCount: diagnostics.subscriptionErrorCount,
-        tickerSymbols,
-        tickerSymbolCount: tickerSymbols.length,
-        missingPriceCount: symbols.length - tickerSymbols.filter(symbol => symbols.includes(symbol)).length,
-        missingPriceSample: symbols.filter(symbol => !tickerSymbols.includes(symbol)).slice(0, 20),
-        initialQuoteCount: initialQuotes.length,
-        currentQuoteCount: quotes.length,
+        requestCount: diagnostics.requestsSent,
+        endpoint: diagnostics.endpoint,
+        category: diagnostics.category,
+        responseTickerCount: diagnostics.responseTickerCount,
+        acceptedQuoteCount: diagnostics.acceptedQuoteCount,
         goldQuote: quotes.find(item => item.symbol === "GOLDUSDT") || null,
-        websocket: window.LBankFeed.websocketUrl
+        sampleSymbols: quotes.slice(0, 12).map(item => item.symbol)
       };
     });
-
-    console.log("LBank one-request full-perpetual browser report:\n" + JSON.stringify(result, null, 2));
-    if (result.activeSymbolCount <= 2 ||
-        result.subscribedSymbolCount !== result.activeSymbolCount ||
-        result.subscriptionMessageCount !== 1 ||
-        result.subscriptionTopicCount !== 1 ||
-        result.subscriptionAckCount < 1 ||
-        result.subscriptionErrorCount !== 0 ||
-        result.tickerSymbolCount <= 1 ||
-        !result.tickerSymbols.includes("GOLDUSDT") ||
+    console.log("LBank full perpetual tickers browser report:\n" + JSON.stringify(result, null, 2));
+    if (result.requestCount !== 1 ||
+        result.endpoint !== "/api/v3/market/tickers-full" ||
+        result.category !== "linear" ||
+        result.responseTickerCount <= 2 ||
+        result.acceptedQuoteCount <= 2 ||
         !result.goldQuote || !(Number(result.goldQuote.price) > 0)) {
-      throw new Error("LBank did not accept one subscription for the complete perpetual symbol list or did not stream multiple symbols: " +
+      throw new Error("The direct LBank all-linear-tickers request did not return multiple valid USDT perpetual prices: " +
         JSON.stringify(result));
     }
-    console.log("PASS: one WebSocket subscription requested every active USDT perpetual symbol; LBank acknowledged it and streamed multiple real ticker symbols.");
-    await page.evaluate(() => window.LBankFeed.close());
+    console.log("PASS: real browser CORS request received all linear-market tickers in one direct LBank API request.");
   } catch (error) {
-    try {
-      const diagnostics = await page.evaluate(() => window.LBankFeed &&
-        window.LBankFeed.getDiagnostics ? window.LBankFeed.getDiagnostics() : null);
-      console.error("LBank diagnostics at failure: " + JSON.stringify(diagnostics));
-    } catch (_) {}
     throw error;
   } finally {
     await browser.close();
@@ -95,7 +66,7 @@ async function main() {
 }
 
 main().catch(error => {
-  console.error("FAIL: Direct LBank one-request browser test failed: " +
+  console.error("FAIL: Direct LBank full-tickers browser test failed: " +
     (error && error.stack || error));
   server.close();
   process.exitCode = 1;
