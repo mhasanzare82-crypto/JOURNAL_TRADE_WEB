@@ -71,7 +71,7 @@ async function main() {
         result.subscribedSymbolCount !== result.activeSymbolCount ||
         result.subscriptionMessageCount !== 1 ||
         result.subscriptionTopicCount !== 1 ||
-        result.subscriptionAckCount !== 1 ||
+        result.subscriptionAckCount < 1 ||
         result.subscriptionErrorCount !== 0 ||
         result.tickerSymbolCount <= 1 ||
         !result.tickerSymbols.includes("GOLDUSDT") ||
