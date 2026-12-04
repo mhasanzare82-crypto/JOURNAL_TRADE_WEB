@@ -39,6 +39,7 @@
 
   const sockets = new Set();
   const pingTimers = new Map();
+  let socket = null;
   let connectionPromise = null;
 
   function validPrice(value) {
