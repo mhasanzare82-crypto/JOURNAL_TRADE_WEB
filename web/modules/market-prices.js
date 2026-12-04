@@ -22,6 +22,13 @@ export function createMarketPrices(deps) {
   const sign=n>0?"+":"",color=n>0?"pos":n<0?"neg":"";
   return "<span class='num "+color+"'>"+sign+n.toLocaleString("fa-IR",{maximumFractionDigits:2})+"٪</span>";
  }
+ function renderSortHeaders(){
+  $("quotes").closest("table").querySelectorAll("[data-market-sort]").forEach(button=>{
+   const active=button.dataset.marketSort===sortState.key;
+   button.setAttribute("aria-sort",active?(sortState.direction==="asc"?"ascending":"descending"):"none");
+   button.textContent=button.textContent.replace(/ [↑↓↕]$/,"")+(active?(sortState.direction==="asc"?" ↑":" ↓"):" ↕");
+  });
+ }
  function sortRows(rows){
   const direction=sortState.direction==="asc"?1:-1;
   return rows.sort((a,b)=>{
