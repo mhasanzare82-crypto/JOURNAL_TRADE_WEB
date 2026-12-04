@@ -70,12 +70,7 @@ jobs:
         env:
           LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
         run: |
-          node -e 'const fs=require("node:fs"); const raw=String(process.env.LBANK_PROXY_URL||"").trim(); if(!raw) throw new Error("Repository variable LBANK_PROXY_URL is missing. Deploy the Worker and set this variable before publishing the web app."); const u=new URL(raw); if(u.protocol!=="https:") throw new Error("LBANK_PROXY_URL must use HTTPS."); const value=u.origin+u.pathname.replace(/\\/+$/, ""); fs.writeFileSync("web/lbank-config.js", "window.JOURNAL_LBANK_PROXY_URL = "+JSON.stringify(value)+";\\n"); console.log("Configured LBank Worker endpoint:",value);'
-      - name: Validate and generate Cloudflare Worker endpoint configuration
-        env:
-          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
-        run: |
-          node -e 'const fs=require("node:fs"); let value=String(process.env.LBANK_PROXY_URL||"").trim(); if(!value) throw new Error("Repository variable LBANK_PROXY_URL is missing. Deploy the Worker and set this variable before publishing the web app."); const u=new URL(value); if(u.protocol!=="https:") throw new Error("LBANK_PROXY_URL must use HTTPS."); value=value.replace(/\\/$/, ""); fs.writeFileSync("web/lbank-config.js", "window.JOURNAL_LBANK_PROXY_URL = "+JSON.stringify(value)+";"); console.log("Configured LBank Worker endpoint:",value);'
+          node -e 'const fs=require("node:fs"); let value=String(process.env.LBANK_PROXY_URL||"").trim(); if(!value) throw new Error("Repository variable LBANK_PROXY_URL is missing. Deploy the Worker and set this variable before publishing the web app."); const u=new URL(value); if(u.protocol!=="https:") throw new Error("LBANK_PROXY_URL must use HTTPS."); while(value.endsWith("/")) value=value.slice(0,-1); fs.writeFileSync("web/lbank-config.js", "window.JOURNAL_LBANK_PROXY_URL = "+JSON.stringify(value)+";"); console.log("Configured LBank Worker endpoint:",value);'
       - name: Fetch active LBank linear futures symbol list for deployment
         run: node web/update-lbank-symbols.cjs
       - name: Verify deployment directory
