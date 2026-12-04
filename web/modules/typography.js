@@ -1,0 +1,159 @@
+const FONT_CHOICES = {
+  persianText: [
+    ["Tahoma", "Tahoma"],
+    ["Segoe UI", "Segoe UI"],
+    ["system-ui", "System UI"],
+    ["serif", "Serif"],
+    ["sans-serif", "Sans Serif"]
+  ],
+  englishText: [
+    ["Arial", "Arial"],
+    ["Verdana", "Verdana"],
+    ["Georgia", "Georgia"],
+    ["system-ui", "System UI"],
+    ["monospace", "Monospace"]
+  ],
+  persianNumbers: [
+    ["Tahoma", "Tahoma"],
+    ["Segoe UI", "Segoe UI"],
+    ["system-ui", "System UI"],
+    ["serif", "Serif"],
+    ["monospace", "Monospace"]
+  ],
+  englishNumbers: [
+    ["Arial", "Arial"],
+    ["Verdana", "Verdana"],
+    ["Georgia", "Georgia"],
+    ["system-ui", "System UI"],
+    ["monospace", "Monospace"]
+  ]
+};
+
+const DEFAULTS = {
+  persianText: "Tahoma",
+  englishText: "Arial",
+  persianNumbers: "Tahoma",
+  englishNumbers: "Arial"
+};
+
+const PERSIAN_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
+const LATIN_RE = /[A-Za-z]/;
+const NUMBER_RE = /[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.:%٪$]*/g;
+const PERSIAN_DIGIT_RE = /[۰-۹٠-٩]/;
+
+export function createTypography({ $, S, persist }) {
+  let observer = null;
+
+  function settings() {
+    const current = S.settings.typography && typeof S.settings.typography === "object"
+      ? S.settings.typography
+      : {};
+    S.settings.typography = { ...DEFAULTS, ...current };
+    Object.keys(DEFAULTS).forEach(key => {
+      if (!FONT_CHOICES[key].some(([value]) => value === S.settings.typography[key])) {
+        S.settings.typography[key] = DEFAULTS[key];
+      }
+    });
+    return S.settings.typography;
+  }
+
+  function apply() {
+    const value = settings();
+    const root = document.documentElement;
+    root.style.setProperty("--font-persian-text", value.persianText);
+    root.style.setProperty("--font-english-text", value.englishText);
+    root.style.setProperty("--font-persian-numbers", value.persianNumbers);
+    root.style.setProperty("--font-english-numbers", value.englishNumbers);
+  }
+
+  function appendTextRun(fragment, text) {
+    if (!text) return;
+    if (PERSIAN_RE.test(text)) {
+      const span = document.createElement("span");
+      span.className = "typography-persian-text";
+      span.textContent = text;
+      fragment.appendChild(span);
+    } else if (LATIN_RE.test(text)) {
+      const span = document.createElement("span");
+      span.className = "typography-english-text";
+      span.textContent = text;
+      fragment.appendChild(span);
+    } else {
+      fragment.appendChild(document.createTextNode(text));
+    }
+  }
+
+  function formatTextNode(node) {
+    if (!node || node.nodeType !== Node.TEXT_NODE || !node.nodeValue || !/[0-9۰-۹٠-٩A-Za-z\u0600-\u06FF]/.test(node.nodeValue)) return;
+    const parent = node.parentElement;
+    if (!parent || parent.closest(".typography-persian-text,.typography-english-text,.typography-number-run") ||
+        /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE)$/i.test(parent.tagName)) return;
+
+    const value = node.nodeValue;
+    const fragment = document.createDocumentFragment();
+    let cursor = 0;
+    for (const match of value.matchAll(NUMBER_RE)) {
+      const index = match.index;
+      appendTextRun(fragment, value.slice(cursor, index));
+      const span = document.createElement("span");
+      span.className = PERSIAN_DIGIT_RE.test(match[0])
+        ? "typography-number-run typography-persian-numbers"
+        : "typography-number-run typography-english-numbers";
+      span.textContent = match[0];
+      fragment.appendChild(span);
+      cursor = index + match[0].length;
+    }
+    appendTextRun(fragment, value.slice(cursor));
+    if (fragment.childNodes.length) node.parentNode.replaceChild(fragment, node);
+  }
+
+  function scan(root) {
+    if (!root) return;
+    if (root.nodeType === Node.TEXT_NODE) {
+      formatTextNode(root);
+      return;
+    }
+    if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+    if (root.nodeType === Node.ELEMENT_NODE && root.closest &&
+        root.closest(".typography-persian-text,.typography-english-text,.typography-number-run")) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    nodes.forEach(formatTextNode);
+  }
+
+  function bind() {
+    Object.keys(DEFAULTS).forEach(key => {
+      const id = "font" + key[0].toUpperCase() + key.slice(1);
+      const control = $(id);
+      if (!control) return;
+      control.value = settings()[key];
+      control.onchange = () => {
+        const next = control.value;
+        if (!FONT_CHOICES[key].some(([value]) => value === next)) {
+          control.value = settings()[key];
+          return;
+        }
+        settings()[key] = next;
+        persist();
+        apply();
+      };
+    });
+  }
+
+  function init() {
+    apply();
+    scan(document.body);
+    if (typeof MutationObserver !== "undefined") {
+      observer = new MutationObserver(records => {
+        records.forEach(record => {
+          if (record.type === "characterData") scan(record.target);
+          record.addedNodes && record.addedNodes.forEach(scan);
+        });
+      });
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true });
+    }
+  }
+
+  return { bind, init, apply };
+}
