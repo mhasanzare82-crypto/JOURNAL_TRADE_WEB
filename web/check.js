@@ -13,7 +13,7 @@ for (const required of [
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
   "localStorage", "getLbank", "getBiQuote", "lbankRequest",
-  "GOLDUSDT", "SILVERUSDT", "item.c", "item.m",
+  "GOLDUSDT", "item.c", "item.m",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "/api/v3/market/tickers-full", 'category: "linear"',
   "effectiveRefreshMs", "scheduleRefresh",
@@ -43,7 +43,7 @@ if (!html.includes("scheduleRefresh();persist()")) {
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
   "runMarketDiagnostics", "نتیجه تست درخواست یک‌جای LBank", "نمایش چند نماد دریافتی از LBank در جدول",
-  "resetDiagnostics", "responseTickerCount", "acceptedQuoteCount", "requestsSent", "نمایش قیمت‌های دریافتی در جدول"
+  "resetDiagnostics", "responseTickerCount", "acceptedQuoteCount", "requestsSent", "fetchLinearUsdtSymbols", "symbolListRequestsSent", "۸ مرحله", "نمایش قیمت‌های دریافتی در جدول"
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
