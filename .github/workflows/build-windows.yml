@@ -1,0 +1,62 @@
+name: Build Journal Trade for Windows
+
+on:
+  push:
+    branches:
+      - feature/electron-windows-desktop
+    paths:
+      - 'electron/**'
+      - 'web/**'
+      - 'package.json'
+      - '.github/workflows/build-windows.yml'
+  pull_request:
+    branches:
+      - main
+      - feature/windows-electron-remove-cloudflare
+    paths:
+      - 'electron/**'
+      - 'web/**'
+      - 'package.json'
+      - '.github/workflows/build-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-desktop-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Build Windows installer and portable application
+        run: npm run build:win
+      - name: Verify both Windows artifacts exist
+        shell: pwsh
+        run: |
+          $installer = Get-ChildItem dist -Filter '*nsis.exe' -ErrorAction SilentlyContinue
+          $portable = Get-ChildItem dist -Filter '*portable.exe' -ErrorAction SilentlyContinue
+          if (-not $installer) { throw 'NSIS installer was not generated.' }
+          if (-not $portable) { throw 'Portable executable was not generated.' }
+          Get-ChildItem dist | Format-Table Name, Length
+      - name: Upload Windows artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-trade-windows-${{ github.sha }}
+          path: |
+            dist/*nsis.exe
+            dist/*portable.exe
+          if-no-files-found: error
+          retention-days: 14
