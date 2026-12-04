@@ -34,7 +34,7 @@ jobs:
         run: node web/update-lbank-symbols.cjs
       - name: Validate web application JavaScript
         run: node web/check.js
-      - name: Test LBank futures WebSocket ticker parser and REST chart request
+      - name: Test LBank all-linear-tickers REST parser and chart request
         run: node web/lbank-feed.test.js
       - name: Install Chromium browser test dependency
         timeout-minutes: 12
