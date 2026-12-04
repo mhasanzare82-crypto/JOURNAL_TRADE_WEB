@@ -120,11 +120,16 @@ async function runMarketDiagnostics(){
   requireStage(!!diagnostics.socketOpenedAt,
    diagnostics.lastError||"اتصال WebSocket برقرار شد: "+window.LBankFeed.websocketUrl);
   const expectedTopics=Math.ceil(symbols.length/30);
+  let sendDeadline=Date.now()+10000;
+  while(Date.now()<sendDeadline&&window.LBankFeed.getDiagnostics().subscriptionTopicsSent<expectedTopics){
+   await sleep(100);
+  }
+  diagnostics=window.LBankFeed.getDiagnostics();
   requireStage(diagnostics.subscriptionSentAt&&diagnostics.subscribedPairs.length===symbols.length&&
-   diagnostics.subscriptionTopicsSent===expectedTopics&&diagnostics.subscriptionMessagesSent>0&&expectedTopics>0,
+   diagnostics.subscriptionTopicsSent===expectedTopics&&diagnostics.subscriptionMessagesSent===expectedTopics&&expectedTopics>0,
    "تعداد نمادهای درخواستی: "+diagnostics.subscribedPairs.length+"؛ موضوع‌های اشتراک: "+
-   diagnostics.subscriptionTopicsSent+" از "+expectedTopics+"؛ اتصال‌های WebSocket: "+
-   diagnostics.subscriptionMessagesSent+"؛ هر موضوع حداکثر ۳۰ نماد دارد.");
+   diagnostics.subscriptionTopicsSent+" از "+expectedTopics+"؛ درخواست‌های مستقل: "+
+   diagnostics.subscriptionMessagesSent+"؛ هر درخواست حداکثر ۳۰ نماد دارد.");
   requireStage(diagnostics.rawMessageCount>0,
    "تعداد پیام‌های خام دریافت‌شده: "+diagnostics.rawMessageCount);
   let ackDeadline=Date.now()+15000;
