@@ -208,7 +208,7 @@ for (const required of [
   'function marketPriceGroups()', 'function priceShape(value,sourceText)',
   'id="precisionSamples"', 'data-precision-key=', 'نمادهای این گروه:',
   'fmtValue=(v,d=S.settings.precision)', 'fmtAssetValue=(v,symbol)',
-  'fmtAssetValue(x.price,x.symbol)', 'fmtAssetValue(t.entryPrice,t.symbol)',
+  'fmtAssetValue(item.price,item.symbol)', 'fmtAssetValue(t.entryPrice,t.symbol)',
   'fmtAssetValue(t.currentPrice,t.symbol)', 'fmtValue(t.quantity)',
   'S.settings.precisionRules[key]=value', 'minimumFractionDigits:digits',
   'priceText', 'S.settings.precision=value;persist();renderPrecisionSamples();render();calc()'
@@ -233,3 +233,30 @@ if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark
   throw new Error("LBank source decimal scale must be retained for grouping.");
 }
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
+
+const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"', html.indexOf('<section id="marketPrices"')));
+for (const required of [
+  'id="newMarketCategoryName"', 'id="newMarketCategoryColor"',
+  'id="addMarketCategory"', 'id="marketCategoryList"',
+  'id="marketCategoryFilter"', 'data-market-symbol=',
+  'function ensureMarketCategoryState()', 'function renderMarketCategoryManager()',
+  'function bindMarketCategories()', 'S.settings.marketCategories',
+  'state.assignments[norm(item.symbol)]', 'persist();renderMarketCategoryManager();renderQuotes()',
+  'fmtAssetValue(item.price,item.symbol)', 'data-market-category-action=',
+  'بدون دسته‌بندی', 'همه نمادها'
+]) {
+  if (!marketSection.includes(required) && !html.includes(required)) {
+    throw new Error("Market symbol categorization feature is missing: " + required);
+  }
+}
+const marketRenderer = html.slice(html.indexOf("function renderQuotes()"), html.indexOf("function closedTradesInRange"));
+if (!marketRenderer.includes('rows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
+  throw new Error("Market category filtering must retain every matching quote row.");
+}
+if (!html.includes('ensureMarketCategoryState();S.goals=Object.assign(S.goals,x.goals||{})')) {
+  throw new Error("Market category assignments must be normalized and restored when saved app data loads.");
+}
+if (!html.includes('bindMarketCategories();$("runMarketDiagnostics").onclick=runMarketDiagnostics')) {
+  throw new Error("Market category controls must be initialized.");
+}
+console.log("PASS: persistent custom market categories, per-symbol assignment, category filtering, rename/delete, and full market row rendering.");
