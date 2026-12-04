@@ -193,3 +193,29 @@ if (tradingCabinPages.length !== 1 || !tradingCabinPages[0][1].includes("<h2>ک�
 if (/<(?:input|button|select|textarea)\b/.test(tradingCabinPages[0][1])) throw new Error("Trading cabin placeholder must not include controls yet.");
 if (!html.includes('function show(page){document.querySelectorAll(".page")')) throw new Error("Generic page navigation must support the trading cabin tab.");
 console.log("PASS: empty Trading Cabin tab and page navigation.");
+
+
+const settingsStart = html.indexOf('<section id="settings"');
+const settingsMarkup = html.slice(settingsStart, html.indexOf('<section id="detail"', settingsStart));
+const settingsPanel = settingsMarkup.indexOf('<h2>تنظیمات</h2>');
+const supportPanel = settingsMarkup.indexOf('<h2>پشتیبان‌گیری و انتقال</h2>');
+if (settingsStart < 0 || settingsPanel < 0 || supportPanel <= settingsPanel) {
+  throw new Error("Support/backup panel must be positioned below the settings panel.");
+}
+for (const required of [
+  'class="grid settings-stack"', 'id="settingPrecision"',
+  'value="10">۱۰ رقم اعشار', 'function renderPrecisionSamples()',
+  'id="sampleGold"', 'id="sampleBitcoin"', 'id="sampleForex"', 'id="sampleQuantity"',
+  'fmtValue=(v,d=S.settings.precision)', 'fmtValue(x.price)',
+  'fmtValue(t.entryPrice)', 'fmtValue(t.quantity)',
+  'S.settings.precision=value;persist();renderPrecisionSamples();render();calc()'
+]) {
+  if (!html.includes(required)) throw new Error("Global numeric precision feature is missing: " + required);
+}
+if (html.includes('id="precision"') || html.includes('fmt(p,num($("precision").value))')) {
+  throw new Error("Per-trade precision selector must not override the global display precision.");
+}
+if (!html.includes('fmt(f)+" $"') || !html.includes('fmt(p,2)+"٪"')) {
+  throw new Error("Dollar and percentage values must remain outside the global precision setting.");
+}
+console.log("PASS: global precision setting, asset previews, dollar/percentage exclusions, and support panel ordering.");
