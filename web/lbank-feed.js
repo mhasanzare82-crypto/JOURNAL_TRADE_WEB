@@ -1,84 +1,38 @@
 (function (root) {
   "use strict";
 
-  // Public V3 futures WebSocket. The browser connects directly to LBank.
-  const WS_URL = "wss://openapi.lbank.com/wss/openapi/public";
-  const DEFAULT_PAIRS = ["GOLDUSDT", "SILVERUSDT"];
+  const API_BASE = "https://openapi.lbank.com";
+  const TICKERS_PATH = "/api/v3/market/tickers-full";
   const DEFAULT_TIMEOUT_MS = 15000;
-  const quotesBySymbol = new Map();
-  let linearSymbolsCache = null;
   const diagnostics = {
-    connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
-    subscriptionMessagesSent: 0, subscriptionTopicsSent: 0,
-    subscriptionAckCount: 0, subscriptionErrorCount: 0,
-    rawMessageCount: 0, rawMessageSamples: [], firstRawMessageAt: null, lastRawMessageAt: null,
-    tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
-    lastError: "", lastCloseCode: null, subscribedPairs: [], expectedPairs: 0,
-    receivedPairs: 0, missingPairs: [], connectionMode: "single-request"
+    requestsSent: 0,
+    lastRequestAt: null,
+    responseTickerCount: 0,
+    acceptedQuoteCount: 0,
+    lastError: "",
+    endpoint: TICKERS_PATH,
+    category: "linear"
   };
 
   function resetDiagnostics() {
-    close();
-    quotesBySymbol.clear();
-    linearSymbolsCache = null;
     Object.assign(diagnostics, {
-      connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
-      subscriptionMessagesSent: 0, subscriptionTopicsSent: 0,
-      subscriptionAckCount: 0, subscriptionErrorCount: 0,
-      rawMessageCount: 0, rawMessageSamples: [], firstRawMessageAt: null, lastRawMessageAt: null,
-      tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
-      lastError: "", lastCloseCode: null, subscribedPairs: [], expectedPairs: 0,
-      receivedPairs: 0, missingPairs: [], connectionMode: "single-request"
+      requestsSent: 0,
+      lastRequestAt: null,
+      responseTickerCount: 0,
+      acceptedQuoteCount: 0,
+      lastError: "",
+      endpoint: TICKERS_PATH,
+      category: "linear"
     });
   }
 
   function getDiagnostics() {
-    return Object.assign({}, diagnostics, { subscribedPairs: diagnostics.subscribedPairs.slice(), missingPairs: diagnostics.missingPairs.slice(), tickerCounts: Object.assign({}, diagnostics.tickerCounts) });
+    return Object.assign({}, diagnostics);
   }
-
-  const sockets = new Set();
-  const pingTimers = new Map();
-  let connectionPromise = null;
 
   function validPrice(value) {
     const price = Number(value);
     return Number.isFinite(price) && price > 0 ? price : 0;
-  }
-
-  function parseTickerMessage(payload, receivedAtMs) {
-    if (!payload || typeof payload !== "object") return [];
-    const data = payload.data;
-    if (!data || typeof data !== "object" || Array.isArray(data)) return [];
-
-    const symbol = String(data.s || data.symbol || "").trim().toUpperCase();
-    if (!symbol || !symbol.endsWith("USDT")) return [];
-
-    const last = validPrice(data.p ?? data.lastPrice);
-    const mark = validPrice(data.m ?? data.markPrice ?? data.markedPrice);
-    const price = last || mark;
-    if (!price) return [];
-
-    const timestamp = Number(data.t || payload.ts) || receivedAtMs;
-    const updatedAt = new Date(timestamp).toISOString();
-
-    return [{
-      symbol,
-      description: symbol + " · LBank Perpetual",
-      source: "LBank Perpetual",
-      price,
-      priceKind: last ? "Last Price" : "Mark Price",
-      currency: "USDT",
-      updatedAt,
-      receivedAt: updatedAt,
-      status: "Live",
-      markPrice: mark || null
-    }];
-  }
-
-  function normalizePairs(value) {
-    const pairs = Array.isArray(value) && value.length ? value : DEFAULT_PAIRS;
-    return Array.from(new Set(pairs.map(pair => String(pair || "").trim().toUpperCase())
-      .filter(pair => /^[A-Z0-9]+USDT$/.test(pair))));
   }
 
   function rowsFromPayload(payload) {
@@ -89,8 +43,89 @@
     return [];
   }
 
+  function parseTickerRows(payload, receivedAtMs, requestedPairs) {
+    const allowed = requestedPairs && requestedPairs.length
+      ? new Set(requestedPairs.map(value => String(value).trim().toUpperCase()))
+      : null;
+    return rowsFromPayload(payload).map(item => {
+      if (!item || typeof item !== "object") return null;
+      const symbol = String(item.s || item.symbol || "").trim().toUpperCase();
+      if (!/^[A-Z0-9]+USDT$/.test(symbol) || (allowed && !allowed.has(symbol))) return null;
+
+      const last = validPrice(item.c ?? item.lastPrice ?? item.last_price);
+      const mark = validPrice(item.m ?? item.markPrice ?? item.mark_price);
+      const bid = validPrice(item.b ?? item.bid1Price);
+      const ask = validPrice(item.a ?? item.ask1Price);
+      const price = last || mark || (bid > 0 && ask > 0 ? (bid + ask) / 2 : 0);
+      if (!price) return null;
+
+      const timestamp = Number(item.t || item.ts) || receivedAtMs;
+      const updatedAt = new Date(timestamp).toISOString();
+      return {
+        symbol,
+        description: symbol + " · LBank Perpetual",
+        source: "LBank Perpetual",
+        price,
+        priceKind: last ? "Last Price" : mark ? "Mark Price" : "Bid/Ask Mid",
+        currency: "USDT",
+        updatedAt,
+        receivedAt: updatedAt,
+        status: "Live",
+        markPrice: mark || null,
+        bidPrice: bid || null,
+        askPrice: ask || null,
+        fundingRate: item.f ?? item.fundingRate ?? null,
+        openInterest: item.oi ?? item.openInterest ?? null
+      };
+    }).filter(Boolean);
+  }
+
+  function normalizePairs(value) {
+    if (!Array.isArray(value) || !value.length) return null;
+    return Array.from(new Set(value.map(pair => String(pair || "").trim().toUpperCase())
+      .filter(pair => /^[A-Z0-9]+USDT$/.test(pair))));
+  }
+
+  async function request(path, body, options) {
+    const config = options || {};
+    const fetchImpl = config.fetchImpl || root.fetch.bind(root);
+    const now = config.now || Date.now;
+    const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
+    const controller = new AbortController();
+    const timer = root.setTimeout(() => controller.abort(), timeoutMs);
+    let response;
+    try {
+      response = await fetchImpl(API_BASE + path, {
+        method: "POST",
+        headers: {
+          "Accept": "application/json",
+          "Content-Type": "application/json",
+          "ex-timestamp": (BigInt(Math.trunc(now())) * 1000000n).toString()
+        },
+        body: JSON.stringify(body || {}),
+        signal: controller.signal
+      });
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        throw new Error("درخواست LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
+      }
+      throw new Error("ارتباط مستقیم با API عمومی LBank برقرار نشد: " +
+        String(error && error.message || error));
+    } finally {
+      root.clearTimeout(timer);
+    }
+    if (!response || !response.ok) {
+      throw new Error("LBank HTTP " + (response ? response.status : "بدون پاسخ"));
+    }
+    const payload = await response.json();
+    if (!payload || Number(payload.code) !== 200) {
+      throw new Error("LBank API خطا داد: " +
+        String(payload && (payload.message || payload.msg || payload.code)));
+    }
+    return payload;
+  }
+
   async function getLinearUsdtSymbols(options) {
-    if (linearSymbolsCache) return linearSymbolsCache.slice();
     const config = options || {};
     const fetchImpl = config.fetchImpl || root.fetch.bind(root);
     let response;
@@ -109,246 +144,39 @@
     const payload = await response.json();
     const symbols = Array.isArray(payload) ? payload :
       (payload && Array.isArray(payload.symbols) ? payload.symbols : []);
-    linearSymbolsCache = Array.from(new Set(symbols.map(item =>
+    const result = Array.from(new Set(symbols.map(item =>
       String(item && (item.symbol || item) || "").trim().toUpperCase()
-    ).filter(symbol => /^[A-Z0-9]+USDT$/.test(symbol)))).sort((a, b) => {
-      const priority = symbol => symbol === "GOLDUSDT" ? 0 : symbol === "SILVERUSDT" ? 1 : 2;
-      return priority(a) - priority(b) || a.localeCompare(b);
-    });
-    if (!linearSymbolsCache.length) {
-      linearSymbolsCache = null;
-      throw new Error("فهرست نمادهای فعال USDT فیوچرز خالی است.");
-    }
-    return linearSymbolsCache.slice();
-  }
-
-  function clearPing(ws) {
-    if (ws) {
-      const timer = pingTimers.get(ws);
-      if (timer !== undefined) root.clearInterval(timer);
-      pingTimers.delete(ws);
-      return;
-    }
-    for (const timer of pingTimers.values()) root.clearInterval(timer);
-    pingTimers.clear();
-  }
-
-  function sendSubscription(ws, pairs, now) {
-    const tid = "journal-tick-all-" + Math.random().toString(36).slice(2, 10);
-    ws.send(JSON.stringify({
-      op: "sub",
-      ts: now(),
-      tid,
-      tps: [{ t: "tick", ch: "linear", p: { pairs: pairs } }]
-    }));
-    diagnostics.subscriptionMessagesSent += 1;
-    diagnostics.subscriptionTopicsSent += 1;
-    diagnostics.subscriptionSentAt = now();
-  }
-
-  function connect(pairs, options) {
-    const config = options || {};
-    const WebSocketImpl = config.WebSocketImpl || root.WebSocket;
-    const now = config.now || Date.now;
-    const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
-
-    if (connectionPromise) return connectionPromise;
-    if (sockets.size) {
-      return Promise.resolve(Array.from(quotesBySymbol.values()).filter(row => pairs.includes(row.symbol)));
-    }
-    if (typeof WebSocketImpl !== "function") {
-      return Promise.reject(new Error("مرورگر از WebSocket پشتیبانی نمی‌کند."));
-    }
-
-    connectionPromise = new Promise((resolve, reject) => {
-      let settled = false;
-      let timeout = null;
-      let ws = null;
-      const expected = new Set(pairs);
-      const currentQuotes = () => Array.from(quotesBySymbol.values()).filter(row => expected.has(row.symbol));
-      const updateCoverage = () => {
-        const received = new Set(currentQuotes().map(row => row.symbol));
-        diagnostics.receivedPairs = received.size;
-        diagnostics.missingPairs = pairs.filter(symbol => !received.has(symbol));
-      };
-      const finish = error => {
-        if (settled) return;
-        settled = true;
-        if (timeout !== null) root.clearTimeout(timeout);
-        updateCoverage();
-        if (error && !currentQuotes().length) {
-          diagnostics.lastError = String(error && error.message || error);
-          reject(error);
-        } else {
-          if (error) diagnostics.lastError = String(error && error.message || error);
-          resolve(currentQuotes());
-        }
-      };
-
-      diagnostics.connectionStartedAt = now();
-      diagnostics.subscribedPairs = pairs.slice();
-      diagnostics.expectedPairs = pairs.length;
-      diagnostics.receivedPairs = 0;
-      diagnostics.missingPairs = pairs.slice();
-      diagnostics.connectionMode = "single-request";
-
-      timeout = root.setTimeout(() => {
-        updateCoverage();
-        if (currentQuotes().length) {
-          finish(new Error("مهلت دریافت اولیه تمام شد؛ قیمت‌های موجود حفظ شدند و دریافت نمادهای باقی‌مانده ادامه دارد."));
-        } else {
-          finish(new Error("از WebSocket مستقیم LBank در مهلت مقرر هیچ قیمت معتبری دریافت نشد."));
-          close();
-        }
-      }, timeoutMs);
-
-      try {
-        ws = new WebSocketImpl(WS_URL);
-        sockets.add(ws);
-      } catch (error) {
-        finish(error);
-        return;
-      }
-
-      ws.onopen = () => {
-        try {
-          diagnostics.socketOpenedAt = now();
-          sendSubscription(ws, pairs, now);
-          const timer = root.setInterval(() => {
-            if (ws.readyState === 1) {
-              try { ws.send(JSON.stringify({ op: "ping", ts: now() })); }
-              catch (error) { diagnostics.lastError = String(error && error.message || error); }
-            }
-          }, 25000);
-          pingTimers.set(ws, timer);
-        } catch (error) {
-          diagnostics.lastError = "ارسال درخواست یک‌جای اشتراک قیمت به LBank ناموفق بود: " +
-            String(error && error.message || error);
-          finish(new Error(diagnostics.lastError));
-          try { ws.close(); } catch (_) {}
-        }
-      };
-
-      ws.onmessage = event => {
-        diagnostics.rawMessageCount += 1;
-        diagnostics.firstRawMessageAt = diagnostics.firstRawMessageAt || now();
-        diagnostics.lastRawMessageAt = now();
-        const rawText = typeof event.data === "string" ? event.data : String(event.data);
-        if (diagnostics.rawMessageSamples.length < 20) diagnostics.rawMessageSamples.push(rawText.slice(0, 1200));
-        let message;
-        try { message = JSON.parse(rawText); } catch (_) { return; }
-
-        const code = message && message.data && Number(message.data.code);
-        const operation = message && (message.op || (message.data && message.data.op));
-        if (operation === "sub" && Number.isFinite(code)) {
-          if (code === 200) diagnostics.subscriptionAckCount += 1;
-          else {
-            diagnostics.subscriptionErrorCount += 1;
-            diagnostics.lastError = "LBank اشتراک یک‌جای قیمت‌ها را نپذیرفت: " +
-              String(message.data.message || code);
-          }
-        }
-
-        const rows = parseTickerMessage(message, now()).filter(row => expected.has(row.symbol));
-        if (rows.length) {
-          diagnostics.tickerCount += rows.length;
-          rows.forEach(row => {
-            diagnostics.tickerCounts[row.symbol] = (diagnostics.tickerCounts[row.symbol] || 0) + 1;
-            quotesBySymbol.set(row.symbol, row);
-          });
-          diagnostics.firstTickerAt = diagnostics.firstTickerAt || now();
-          diagnostics.lastTickerAt = now();
-          updateCoverage();
-          if (diagnostics.receivedPairs === pairs.length) finish(null);
-        }
-      };
-
-      ws.onerror = () => {
-        diagnostics.lastError = "ارتباط WebSocket مستقیم با LBank با خطا مواجه شد.";
-        finish(new Error(diagnostics.lastError));
-      };
-
-      ws.onclose = event => {
-        diagnostics.lastCloseCode = event && event.code ? event.code : null;
-        clearPing(ws);
-        sockets.delete(ws);
-        if (!settled) finish(new Error("اتصال WebSocket به LBank پیش از تکمیل دریافت بسته شد." +
-          (event && event.code ? " کد: " + event.code : "")));
-      };
-    });
-
-    connectionPromise = connectionPromise.finally(() => { connectionPromise = null; });
-    return connectionPromise;
+    ).filter(symbol => /^[A-Z0-9]+USDT$/.test(symbol))));
+    if (!result.length) throw new Error("فهرست قراردادهای فعال USDT فیوچرز خالی است.");
+    return result;
   }
 
   async function fetchAll(options) {
     const config = options || {};
-    const pairs = Array.isArray(config.pairs) && config.pairs.length
-      ? normalizePairs(config.pairs)
-      : await getLinearUsdtSymbols(config);
-    if (!pairs.length) throw new Error("فهرست نمادهای فعال USDT فیوچرز از LBank خالی است.");
-    const cached = Array.from(quotesBySymbol.values())
-      .filter(row => pairs.includes(row.symbol));
-    if (connectionPromise) {
-      const pendingRows = await connectionPromise;
-      return pendingRows.filter(row => pairs.includes(row.symbol));
-    }
-    if (sockets.size) return cached;
-    const rows = await connect(pairs, config);
-    const selected = rows.filter(row => pairs.includes(row.symbol));
-    if (!selected.length) {
-      throw new Error("LBank برای نمادهای درخواستی قیمت معتبری ارسال نکرد: " + pairs.join(", "));
-    }
-    return selected;
-  }
-
-  async function request(path, body, options) {
-    const config = options || {};
-    const fetchImpl = config.fetchImpl || root.fetch.bind(root);
-    const now = config.now || Date.now;
-    const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
-    const controller = new AbortController();
-    const timer = root.setTimeout(() => controller.abort(), timeoutMs);
-    let response;
+    const pairs = normalizePairs(config.pairs);
+    diagnostics.requestsSent += 1;
+    diagnostics.lastRequestAt = (config.now || Date.now)();
+    diagnostics.lastError = "";
+    let payload;
     try {
-      response = await fetchImpl("https://openapi.lbank.com" + path, {
-        method: "POST",
-        headers: {
-          "Accept": "application/json",
-          "Content-Type": "application/json",
-          "ex-timestamp": (BigInt(Math.trunc(now())) * 1000000n).toString()
-        },
-        body: JSON.stringify(body || {}),
-        signal: controller.signal
-      });
+      payload = await request(TICKERS_PATH, { category: "linear" }, config);
     } catch (error) {
-      if (error && error.name === "AbortError") {
-        throw new Error("درخواست LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
-      }
-      throw new Error("ارتباط مستقیم با API نمودار LBank برقرار نشد: " +
-        String(error && error.message || error));
-    } finally {
-      root.clearTimeout(timer);
+      diagnostics.lastError = String(error && error.message || error);
+      throw error;
     }
-    if (!response || !response.ok) {
-      throw new Error("LBank HTTP " + (response ? response.status : "بدون پاسخ"));
+    const rows = rowsFromPayload(payload);
+    diagnostics.responseTickerCount = rows.length;
+    const quotes = parseTickerRows(payload, (config.now || Date.now)(), pairs);
+    diagnostics.acceptedQuoteCount = quotes.length;
+    if (!quotes.length) {
+      const error = new Error("LBank در پاسخ tickers-full هیچ قیمت معتبر USDT Perpetual برنگرداند.");
+      diagnostics.lastError = error.message;
+      throw error;
     }
-    const payload = await response.json();
-    if (!payload || Number(payload.code) !== 200) {
-      throw new Error("LBank API خطا داد: " +
-        String(payload && (payload.message || payload.msg || payload.code)));
-    }
-    return payload;
+    return quotes;
   }
 
-  function close() {
-    clearPing();
-    connectionPromise = null;
-    for (const current of Array.from(sockets)) {
-      sockets.delete(current);
-      try { current.close(); } catch (_) {}
-    }
-  }
+  function close() {}
 
   root.LBankFeed = Object.freeze({
     request,
@@ -356,8 +184,8 @@
     resetDiagnostics,
     getDiagnostics,
     fetchAll,
-    parseTickerMessage,
+    parseTickerRows,
     close,
-    websocketUrl: WS_URL
+    tickersUrl: API_BASE + TICKERS_PATH
   });
 })(typeof window !== "undefined" ? window : globalThis);
