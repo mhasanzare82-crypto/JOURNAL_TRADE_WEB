@@ -307,4 +307,13 @@ if (!/ensureMarketCategoryState\(\);\s*S\.goals=Object\.assign\(S\.goals,x\.goal
 if (!all.includes('bindMarketCategories();$("runMarketDiagnostics").onclick=runMarketDiagnostics')) {
   throw new Error("Market category controls must be initialized.");
 }
+if (marketSection.includes('data-market-sort="change4h"') || !marketSection.includes('data-market-sort="change1h"') || !marketSection.includes('data-market-sort="change24h"')) {
+  throw new Error("Market table must expose only the 1-hour and 24-hour percentage columns.");
+}
+if (!marketSection.includes("منبع تغییرات / قیمت") || !marketRenderer.includes('changeSource:"CoinMarketCap"') && !all.includes('changeSource:"CoinMarketCap"')) {
+  throw new Error("CoinMarketCap change source must be explicit in market table data.");
+}
+if (!all.includes('const cmcResult=lbankResult.status==="fulfilled"?')) {
+  throw new Error("CoinMarketCap mapping must wait for the refreshed LBank symbol list.");
+}
 console.log("PASS: persistent custom market categories, per-symbol assignment, category filtering, rename/delete, and full market row rendering.");
