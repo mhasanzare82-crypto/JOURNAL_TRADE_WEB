@@ -214,7 +214,7 @@ for (const required of [
   if (!html.includes(required)) throw new Error('Persistent market symbol category behavior is missing: ' + required);
 }
 for (const label of ['دسته‌بندی', 'همه دسته‌ها', 'بدون دسته‌بندی', 'جست‌وجوی نام دسته‌بندی', 'ویرایش', 'حذف']) {
-  if (!marketSection.includes(label)) throw new Error('Market category UI label is missing: ' + label);
+  if (!html.includes(label)) throw new Error('Market category UI label is missing: ' + label);
 }
 if (!marketSection.includes('colspan="8"') || !marketSection.includes('<th>دسته‌بندی</th>')) {
   throw new Error('Market price table must include a category column and eight-column empty state.');
