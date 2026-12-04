@@ -11,7 +11,9 @@
   const quotesBySymbol = new Map();
   let linearSymbolsCache = null;
   const diagnostics = {
-    connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null, subscriptionMessagesSent: 0, subscriptionTopicsSent: 0, subscriptionAckCount: 0, subscriptionErrorCount: 0, subscriptionTopicsSent: 0, subscriptionAckCount: 0, subscriptionErrorCount: 0, subscriptionTopicsSent: 0, subscriptionAckCount: 0, subscriptionErrorCount: 0,
+    connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
+    subscriptionMessagesSent: 0, subscriptionTopicsSent: 0,
+    subscriptionAckCount: 0, subscriptionErrorCount: 0,
     rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
     tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
     lastError: "", lastCloseCode: null, subscribedPairs: []
@@ -22,7 +24,9 @@
     quotesBySymbol.clear();
     linearSymbolsCache = null;
     Object.assign(diagnostics, {
-      connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null, subscriptionMessagesSent: 0,
+      connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
+      subscriptionMessagesSent: 0, subscriptionTopicsSent: 0,
+      subscriptionAckCount: 0, subscriptionErrorCount: 0,
       rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
       tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
       lastError: "", lastCloseCode: null, subscribedPairs: []
