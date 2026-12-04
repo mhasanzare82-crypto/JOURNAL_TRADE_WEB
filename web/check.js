@@ -101,7 +101,7 @@ for (const label of [
 }
 for (const formula of [
   'S.settings.accountInitialBalance', 'const total=f+r',
-  'initial>0?fmt(total/initial*100,2)', 'num(t.margin)>0',
+  'pct=v=>initial>0?fmt(v/initial*100,2)', 'num(t.margin)>0',
   'num(t.netRealizedPnl)/num(t.margin)*100',
   'Math.abs(num(t.netRealizedPnl))/num(t.margin)*100',
   'rrValues=c.map(t=>ratio(t))'
