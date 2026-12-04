@@ -35,6 +35,14 @@ export function createMarketPrices(deps) {
   if(!queued.has(key)){queued.add(key);changeQueue.push({key,symbol})}
   pumpChangeQueue();
  }
+
+ let changeObserver=null;
+ function observeVisibleRows(){
+  const rows=$("quotes").querySelectorAll("[data-market-candle-symbol]");
+  if(typeof IntersectionObserver!=="function"){Array.from(rows).slice(0,60).forEach(row=>scheduleChange(row.dataset.marketCandleSymbol));return}
+  if(!changeObserver)changeObserver=new IntersectionObserver(entries=>entries.forEach(entry=>{if(!entry.isIntersecting)return;const row=entry.target;changeObserver.unobserve(row);scheduleChange(row.dataset.marketCandleSymbol)}),{rootMargin:"500px 0px"});
+  rows.forEach(row=>changeObserver.observe(row));
+ }
  function pumpChangeQueue(){
   if(queueTimer)return;
   const run=()=>{
@@ -103,14 +111,14 @@ export function createMarketPrices(deps) {
    const matchesCategory=filter==="all"||(filter==="uncategorized"?!categoryId:categoryId===filter);
    return matchesSearch&&matchesCategory;
   });
-  rows.forEach(item=>{if(String(item.source||"").toLowerCase().includes("lbank"))scheduleChange(item.symbol)});
+  if(sortState.key==="change1h"||sortState.key==="change4h")rows.forEach(item=>{if(String(item.source||"").toLowerCase().includes("lbank"))scheduleChange(item.symbol)});
   const sortedRows=sortRows(rows);
   $("quotes").innerHTML=sortedRows.map(item=>{
    const cached=changeCache.get(norm(item.symbol))||{},isLbank=String(item.source||"").toLowerCase().includes("lbank");
    const oneHour=isLbank&&cached.oneHourReference>0?(Number(item.price)/cached.oneHourReference-1)*100:null;
    const fourHour=isLbank&&cached.fourHourReference>0?(Number(item.price)/cached.fourHourReference-1)*100:null;
    const dayChange=isLbank?numeric(item.change24hPct):null;
-   return "<tr><td><b>"+esc(item.symbol)+"</b></td><td><select class='market-symbol-category' aria-label='دسته‌بندی "+esc(item.symbol)+"' data-market-symbol='"+esc(item.symbol)+"'>"+marketCategoryOptions(item.symbol)+"</select></td><td>"+percentCell(oneHour)+"</td><td>"+percentCell(fourHour)+"</td><td>"+percentCell(dayChange)+"</td><td>"+esc(item.description)+"</td><td>"+esc(item.source)+"</td><td class=num>"+fmtAssetValue(item.price,item.symbol)+"</td><td>"+esc(item.currency)+"</td><td><span class='pill "+(fresh(item)&&item.status==="Live"?"live":"stale")+"'>"+esc(item.status)+"</span></td><td class=small>"+quoteAge(item)+"</td></tr>";
+   return "<tr "+(isLbank?"data-market-candle-symbol='"+esc(item.symbol)+"'":"")+"><td><b>"+esc(item.symbol)+"</b></td><td><select class='market-symbol-category' aria-label='دسته‌بندی "+esc(item.symbol)+"' data-market-symbol='"+esc(item.symbol)+"'>"+marketCategoryOptions(item.symbol)+"</select></td><td>"+percentCell(oneHour)+"</td><td>"+percentCell(fourHour)+"</td><td>"+percentCell(dayChange)+"</td><td>"+esc(item.description)+"</td><td>"+esc(item.source)+"</td><td class=num>"+fmtAssetValue(item.price,item.symbol)+"</td><td>"+esc(item.currency)+"</td><td><span class='pill "+(fresh(item)&&item.status==="Live"?"live":"stale")+"'>"+esc(item.status)+"</span></td><td class=small>"+quoteAge(item)+"</td></tr>";
   }).join("")||"<tr><td colspan=11 class=empty>موردی پیدا نشد</td></tr>";
   $("quotes").querySelectorAll("[data-market-symbol]").forEach(select=>select.onchange=()=>{
    const symbol=norm(select.dataset.marketSymbol),categoryId=select.value;
