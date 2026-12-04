@@ -16,3 +16,17 @@
 
 /* Progress indicators for each goal and actual-performance field */
 .goal-field-progress{height:6px;width:100%;margin-top:3px;overflow:hidden;border-radius:8px;background:#263750;direction:ltr}.goal-field-progress span{display:block;width:0;height:100%;border-radius:8px;background:var(--g);transition:width .25s ease,background-color .25s ease}.goals-panel>h2{margin:0 0 10px}.goal-fields>.field{gap:6px}
+
+/* LBank historical one-minute candles */
+.lbank-history-meta,.lbank-history-dates,.lbank-history-stats{margin:12px 0}
+.lbank-history-actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.lbank-history-status{margin:14px 0;padding:12px;background:var(--p2);border:1px solid var(--line);border-radius:9px}
+.lbank-history-progress{height:10px;margin:10px 0}
+.lbank-history-stats .metric{background:#0d1728;border:1px solid var(--line);border-radius:8px;padding:12px}
+.lbank-history-stats .metric span{display:block;color:var(--m);font-size:12px}
+.lbank-history-stats .metric strong{display:block;font-size:20px;margin-top:5px}
+#lbankHistoryTable{max-width:100%;overflow:auto}
+#lbankHistoryTable table{min-width:760px;width:100%;border-collapse:collapse;font-size:12px}
+#lbankHistoryTable th,#lbankHistoryTable td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap;text-align:left}
+#lbankHistoryTable th{color:var(--m);background:#0d1728}
+@media(max-width:520px){.lbank-history-actions button{flex:1 1 42%}.lbank-history-meta{grid-template-columns:1fr}}
