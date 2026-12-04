@@ -51,15 +51,17 @@ function validatePayload(input) {
     const symbol = String(params.symbol || "").trim().toUpperCase();
     const interval = String(params.interval || "");
     const limit = Number(params.limit || 300);
+    const type = String(params.type || "mark").toLowerCase();
     if (!/^[A-Z0-9]{2,40}$/.test(symbol)) throw new Error("نماد نمودار معتبر نیست.");
-    if (!/^(1m|5m|15m|30m|1h|4h|1d|1w)$/.test(interval)) throw new Error("بازه زمانی نمودار معتبر نیست.");
+    if (!/^(1m|3m|5m|15m|30m|1h|2h|4h|6h|8h|12h|1d|1w|1o|3o)$/.test(interval)) throw new Error("بازه زمانی نمودار معتبر نیست.");
+    if (!["mark", "index"].includes(type)) throw new Error("نوع قیمت نمودار معتبر نیست.");
     if (!Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error("تعداد کندل‌ها باید بین ۱ تا ۱۰۰۰ باشد.");
     const startTime = params.startTime == null ? null : Number(params.startTime);
     const endTime = params.endTime == null ? null : Number(params.endTime);
     if (startTime !== null && (!Number.isSafeInteger(startTime) || startTime < 0)) throw new Error("زمان شروع معتبر نیست.");
     if (endTime !== null && (!Number.isSafeInteger(endTime) || endTime < 0)) throw new Error("زمان پایان معتبر نیست.");
     if (startTime !== null && endTime !== null && startTime > endTime) throw new Error("زمان شروع نباید از زمان پایان بزرگ‌تر باشد.");
-    Object.assign(body, { symbol, interval, limit });
+    Object.assign(body, { symbol, interval, limit, type });
     if (startTime !== null) body.startTime = startTime;
     if (endTime !== null) body.endTime = endTime;
   }
