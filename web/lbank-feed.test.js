@@ -124,6 +124,7 @@ async function main() {
   assert.equal(feed.getDiagnostics().lastError.length > 0, true);
 
   let missingProxy = false;
+  delete sandbox.window.JOURNAL_LBANK_PROXY_URL;
   try {
     await feed.fetchAll({ proxyUrl: "" });
   } catch (error) {
