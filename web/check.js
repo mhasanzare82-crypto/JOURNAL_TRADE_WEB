@@ -72,8 +72,8 @@ for (const label of ['سود و زیان معاملات باز', 'سود و زی
 if (!html.includes('total=f+r') || !html.includes('openNet(t)') || !html.includes('num(t.netRealizedPnl)')) {
   throw new Error('Account P/L metrics must be calculated from actual open and closed trades.');
 }
-if (!html.includes('.trade-profit-metrics{grid-template-columns:repeat(3,minmax(0,1fr))')) {
-  throw new Error('Account P/L metrics must use a three-column desktop row.');
+if (!html.includes('.trade-profit-metrics{grid-template-columns:1fr')) {
+  throw new Error('Account P/L metrics must stack vertically at full width.');
 }
 
 if (!dashboardMarkup.includes('<h3>عملکرد حساب</h3>')) throw new Error('Account performance section is missing.');
