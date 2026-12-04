@@ -184,3 +184,42 @@ for (const id of ['performanceChartFrom','performanceChartTo','performanceChartC
 for (const required of ['function performanceTradePercent(t)', 'function renderPerformanceChart()', 'num(t.netRealizedPnl)/margin*100', 'محور افقی: زمان بسته‌شدن معامله', 'محور عمودی: بازده هر معامله نسبت به مارجین', 'id="performanceChart"']) {
   if (!html.includes(required)) throw new Error('Performance chart calculation or axes are missing: ' + required);
 }
+
+const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"'));
+for (const id of [
+  'marketCategoryManager', 'newMarketCategoryName', 'newMarketCategoryColor',
+  'addMarketCategory', 'marketCategorySearch', 'marketCategoryList',
+  'marketCategoryFilter', 'marketCategorySummary'
+]) {
+  if (!marketSection.includes('id="' + id + '"')) {
+    if (id === 'marketCategoryManager' && marketSection.includes('class="market-category-manager"')) continue;
+    throw new Error('Market symbol category management control is missing: ' + id);
+  }
+}
+for (const required of [
+  'marketCategories:{groups:[],assignments:{}}',
+  'function ensureMarketCategoryState()',
+  'function marketCategoryState()',
+  'function renderMarketCategoryManager()',
+  'function bindMarketCategories()',
+  'function marketCategoryOptions(symbol)',
+  'data-market-symbol=',
+  'state.assignments[symbol]=categoryId',
+  'delete state.assignments[symbol]',
+  'persist();renderMarketCategoryManager();renderQuotes()',
+  'S.settings.marketCategories',
+  'settings:S.settings',
+  'S.settings=Object.assign(S.settings,x.settings||{})'
+]) {
+  if (!html.includes(required)) throw new Error('Persistent market symbol category behavior is missing: ' + required);
+}
+for (const label of ['دسته‌بندی', 'همه دسته‌ها', 'بدون دسته‌بندی', 'جست‌وجوی نام دسته‌بندی', 'ویرایش', 'حذف']) {
+  if (!html.includes(label)) throw new Error('Market category UI label is missing: ' + label);
+}
+if (!marketSection.includes('colspan="8"') || !marketSection.includes('<th>دسته‌بندی</th>')) {
+  throw new Error('Market price table must include a category column and eight-column empty state.');
+}
+if (!html.includes('marketCategoryState().assignments[norm(symbol)]') &&
+    !html.includes('return marketCategoryState().assignments[norm(symbol)]||""')) {
+  throw new Error('Symbol assignment must use normalized symbol keys so all provider rows share one category.');
+}
