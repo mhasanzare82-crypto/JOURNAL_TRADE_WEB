@@ -16,3 +16,14 @@
 
 /* Progress indicators for each goal and actual-performance field */
 .goal-field-progress{height:6px;width:100%;margin-top:3px;overflow:hidden;border-radius:8px;background:#263750;direction:ltr}.goal-field-progress span{display:block;width:0;height:100%;border-radius:8px;background:var(--g);transition:width .25s ease,background-color .25s ease}.goals-panel>h2{margin:0 0 10px}.goal-fields>.field{gap:6px}
+
+
+/* Goals: stack each metric vertically and use a signed, center-origin progress scale. */
+.goal-fields{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}
+.goal-fields>.field{width:100%;max-width:100%;gap:6px}
+.goal-fields>.field label{min-height:0;display:block}
+.goal-field-progress{position:relative;width:100%;height:10px;margin-top:3px;overflow:hidden;border-radius:8px;background:#263750;direction:ltr}
+.goal-field-progress::after{content:"";position:absolute;z-index:2;left:50%;top:0;bottom:0;width:2px;transform:translateX(-50%);background:#e7edf7;border-radius:2px;pointer-events:none}
+.goal-field-progress span{position:absolute;top:0;left:50%;width:0;height:100%;border-radius:0;transition:left .25s ease,width .25s ease,background-color .25s ease}
+
+.setting-switch{display:flex;align-items:center;gap:9px;color:var(--t);font-size:13px}.setting-switch input{width:auto;margin:0;accent-color:var(--b)}

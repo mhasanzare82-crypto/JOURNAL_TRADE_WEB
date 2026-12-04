@@ -186,7 +186,9 @@ for (const required of [
   'id="dailyDollarGoalBar"', 'id="dailyPercentGoalBar"', 'id="dailyDollarActualBar"', 'id="dailyPercentActualBar"',
   'id="weeklyDollarGoalBar"', 'id="weeklyPercentGoalBar"', 'id="weeklyDollarActualBar"', 'id="weeklyPercentActualBar"',
   'id="monthlyDollarGoalBar"', 'id="monthlyPercentGoalBar"', 'id="monthlyDollarActualBar"', 'id="monthlyPercentActualBar"',
-  'class="goal-field-progress"', 'role="progressbar"', 'function setGoalProgress(id,actual,target)', 'setGoalProgress(k+"DollarGoalBar"', 'setGoalProgress(k+"PercentActualBar"',
+  'class="goal-field-progress"', 'role="progressbar"', 'function setGoalProgress(id,actual,target)',
+  '.goal-fields{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}',
+  '.goal-field-progress::after', 'fill.style.left=(actual<0?50-pct/2:50)+"%"', 'fill.style.width=(pct/2)+"%"', 'setGoalProgress(k+"DollarGoalBar"', 'setGoalProgress(k+"PercentActualBar"',
   'setTimeout(refresh,effectiveRefreshMs())',
   "scheduleRefresh();", "S.busy=false;"
 ]) {
@@ -227,6 +229,19 @@ if (cabinPosition < 0 || settingsPosition < 0 || cabinPosition > settingsPositio
 console.log("PASS: empty Trading Cabin tab and page navigation.");
 
 
+const numberDisplaySource = fs.readFileSync("web/modules/number-display.js", "utf8");
+const settingsBackupSource = moduleFiles.find(file => file.name === "settings-backup.js")?.source || "";
+const coreSource = moduleFiles.find(file => file.name === "core.js")?.source || "";
+for (const required of ["createNumberDisplay", "MutationObserver", "CanvasRenderingContext2D", "persianDigits", "input[data-persian-numeric='true']"]) {
+  if (!numberDisplaySource.includes(required)) throw new Error("Persian digit display engine is missing: " + required);
+}
+for (const required of ['id="settingPersianDigits"', 'نمایش اعداد به زبان فارسی', 'فعال‌سازی رقم‌های فارسی در سراسر برنامه']) {
+  if (!html.includes(required)) throw new Error("Persian digit display setting is missing: " + required);
+}
+if (!app.includes('numberDisplay.install()') || !app.includes('displayLocale=()=>S.settings.persianDigits?"fa-IR":"en-US"') ||
+    !settingsBackupSource.includes('numberDisplay.refresh()') || !coreSource.includes('asciiDigits') || !numberDisplaySource.includes('input.type="text"') || !numberDisplaySource.includes('input.addEventListener("input"') || !coreSource.includes('S.settings.persianDigits=S.settings.persianDigits===true')) {
+  throw new Error("Persian digit display must initialize, persist, format values, and parse Persian numeric input.");
+}
 const settingsStart = html.indexOf('<section id="settings"');
 const settingsMarkup = html.slice(settingsStart, html.indexOf('<section id="detail"', settingsStart));
 const settingsPanel = settingsMarkup.indexOf('<h2>تنظیمات</h2>');

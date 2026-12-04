@@ -1,4 +1,5 @@
-export const num=v=>{const x=Number(String(v??"").replace(/,/g,""));return Number.isFinite(x)?x:0};
+const asciiDigits=value=>{const normalized=String(value??"").replace(/[۰-۹٠-٩]/g,char=>{const p="۰۱۲۳۴۵۶۷۸۹".indexOf(char);return String(p>=0?p:"٠١٢٣٤٥٦٧٨٩".indexOf(char))}).replace(/[٬]/g,"").replace(/[٫]/g,".");return normalized.includes(".")?normalized.replace(/,/g,""):normalized.replace(/,/g,".")};
+export const num=v=>{const x=Number(asciiDigits(v));return Number.isFinite(x)?x:0};
 export const fmt=(v,d=4)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 export const norm=s=>String(s||"").toUpperCase().replace(/\.P$/,"").replace(/[\s/_-]/g,"").replace(/[^A-Z0-9]/g,"");
@@ -40,6 +41,7 @@ export function createPersistence({KEY,S,num,now,ensureMarketCategoryState}) {
    if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);
    S.settings=Object.assign(S.settings,x.settings||{});
    S.settings.precision=Math.max(0,Math.min(10,Number.isInteger(Number(S.settings.precision))?Number(S.settings.precision):2));
+   S.settings.persianDigits=S.settings.persianDigits===true;
    if(!S.settings.precisionRules||typeof S.settings.precisionRules!=="object"||Array.isArray(S.settings.precisionRules))S.settings.precisionRules={};
    Object.keys(S.settings.precisionRules).forEach(key=>{
     const value=Number(S.settings.precisionRules[key]);
