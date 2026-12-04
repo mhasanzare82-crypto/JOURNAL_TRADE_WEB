@@ -1,13 +1,11 @@
 (function (root) {
   "use strict";
 
+  const API_BASE = "https://openapi.lbank.com";
   const TICKERS_PATH = "/api/v3/market/tickers-full";
   const DEFAULT_TIMEOUT_MS = 15000;
   const diagnostics = {
     requestsSent: 0,
-    symbolListRequestsSent: 0,
-    contractCount: 0,
-    symbolListEndpoint: "/api/v3/market/symbols",
     lastRequestAt: null,
     responseTickerCount: 0,
     acceptedQuoteCount: 0,
@@ -19,9 +17,6 @@
   function resetDiagnostics() {
     Object.assign(diagnostics, {
       requestsSent: 0,
-      symbolListRequestsSent: 0,
-      contractCount: 0,
-      symbolListEndpoint: "/api/v3/market/symbols",
       lastRequestAt: null,
       responseTickerCount: 0,
       acceptedQuoteCount: 0,
@@ -93,43 +88,34 @@
 
   async function request(path, body, options) {
     const config = options || {};
-    const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
-    const configuredProxy = config.proxyUrl || root.JOURNAL_LBANK_PROXY_URL || "";
-    const proxyBase = String(configuredProxy).trim().replace(/\/+$/, "");
-    if (!proxyBase) {
-      throw new Error("آدرس Cloudflare Worker تنظیم نشده است؛ متغیر LBANK_PROXY_URL را در تنظیمات مخزن تعریف کنید.");
-    }
     const fetchImpl = config.fetchImpl || root.fetch.bind(root);
+    const now = config.now || Date.now;
+    const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
     const controller = new AbortController();
     const timer = root.setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {
-      response = await fetchImpl(proxyBase + "/api/lbank", {
+      response = await fetchImpl(API_BASE + path, {
         method: "POST",
         headers: {
           "Accept": "application/json",
-          "Content-Type": "application/json"
+          "Content-Type": "application/json",
+          "ex-timestamp": (BigInt(Math.trunc(now())) * 1000000n).toString()
         },
-        body: JSON.stringify({ path, params: body || {} }),
+        body: JSON.stringify(body || {}),
         signal: controller.signal
       });
     } catch (error) {
       if (error && error.name === "AbortError") {
-        throw new Error("درخواست واسط LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
+        throw new Error("درخواست LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
       }
-      throw new Error("ارتباط با Cloudflare Worker برقرار نشد: " +
+      throw new Error("ارتباط مستقیم با API عمومی LBank برقرار نشد: " +
         String(error && error.message || error));
     } finally {
       root.clearTimeout(timer);
     }
     if (!response || !response.ok) {
-      let detail = "";
-      try {
-        const errorPayload = await response.json();
-        detail = errorPayload && (errorPayload.message || errorPayload.detail) || "";
-      } catch (_) {}
-      throw new Error("LBank Proxy HTTP " + (response ? response.status : "بدون پاسخ") +
-        (detail ? ": " + detail : ""));
+      throw new Error("LBank HTTP " + (response ? response.status : "بدون پاسخ"));
     }
     const payload = await response.json();
     if (!payload || Number(payload.code) !== 200) {
@@ -137,39 +123,6 @@
         String(payload && (payload.message || payload.msg || payload.code)));
     }
     return payload;
-  }
-
-
-  function parseLinearUsdtSymbols(payload) {
-    const rows = rowsFromPayload(payload);
-    return Array.from(new Set(rows.filter(item => {
-      if (!item || !item.symbol) return false;
-      const symbol = String(item.symbol).trim().toUpperCase();
-      const status = String(item.status || "online").toLowerCase();
-      const stateOk = item.state === undefined || Number(item.state) === 1;
-      const categoryOk = !item.category || String(item.category).toLowerCase() === "linear";
-      const quoteOk = !item.quoteCoin || String(item.quoteCoin).toUpperCase() === "USDT";
-      return /^[A-Z0-9]+USDT$/.test(symbol) && status === "online" && stateOk && categoryOk && quoteOk;
-    }).map(item => String(item.symbol).trim().toUpperCase()))).sort();
-  }
-
-  async function fetchLinearUsdtSymbols(options) {
-    diagnostics.symbolListRequestsSent += 1;
-    let payload;
-    try {
-      payload = await request("/api/v3/market/symbols", { category: "linear" }, options || {});
-    } catch (error) {
-      diagnostics.lastError = String(error && error.message || error);
-      throw error;
-    }
-    const symbols = parseLinearUsdtSymbols(payload);
-    diagnostics.contractCount = symbols.length;
-    if (!symbols.length) {
-      const error = new Error("LBank هیچ قرارداد فعال USDT فیوچرز در پاسخ symbols برنگرداند.");
-      diagnostics.lastError = error.message;
-      throw error;
-    }
-    return symbols;
   }
 
   async function getLinearUsdtSymbols(options) {
@@ -228,13 +181,11 @@
   root.LBankFeed = Object.freeze({
     request,
     getLinearUsdtSymbols,
-    fetchLinearUsdtSymbols,
-    parseLinearUsdtSymbols,
     resetDiagnostics,
     getDiagnostics,
     fetchAll,
     parseTickerRows,
     close,
-    proxyPath: "/api/lbank", tickersPath: TICKERS_PATH
+    tickersUrl: API_BASE + TICKERS_PATH
   });
 })(typeof window !== "undefined" ? window : globalThis);
