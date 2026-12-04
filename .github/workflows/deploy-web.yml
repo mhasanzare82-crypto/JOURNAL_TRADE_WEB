@@ -42,6 +42,18 @@ jobs:
         run: node web/check.js
       - name: Test LBank all-linear-tickers REST parser and chart request
         run: node web/lbank-feed.test.js
+      - name: Configure LBank Worker endpoint
+        env:
+          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
+        run: node web/configure-lbank-proxy.cjs
+      - name: Configure LBank Worker endpoint
+        env:
+          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
+        run: node web/configure-lbank-proxy.cjs
+      - name: Configure LBank Worker endpoint
+        env:
+          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
+        run: node web/configure-lbank-proxy.cjs
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
