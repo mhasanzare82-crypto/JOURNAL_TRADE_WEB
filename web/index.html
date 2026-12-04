@@ -97,8 +97,7 @@ async function runMarketDiagnostics(){
   "ارسال دقیقاً یک درخواست برای تمام تیکرهای فیوچرز خطی",
   "دریافت و اعتبارسنجی پاسخ قیمت‌های بازار",
   "اعتبارسنجی قیمت واقعی GOLDUSDT",
-  "ثبت قیمت چند قرارداد در وضعیت برنامه",
-  "نمایش قیمت‌های دریافتی در جدول"
+  "ثبت قیمت‌ها و نمایش آن‌ها در جدول برنامه"
  ];
  let stageIndex=0;
  const pass=detail=>{results.push({name:stages[stageIndex],ok:true,detail});stageIndex++};
@@ -136,8 +135,7 @@ async function runMarketDiagnostics(){
   S.lbankFailures=0;
   S.lbankError="";
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
-  requireStage(S.quotes.filter(item=>item.source==="LBank Perpetual"&&Number(item.price)>0).length===quotes.length,
-   "تعداد قیمت‌های LBank ثبت‌شده در برنامه: "+quotes.length+"؛ تعداد قراردادهای فهرست‌شده: "+contracts.length);
+  const storedCount=S.quotes.filter(item=>item.source==="LBank Perpetual"&&Number(item.price)>0).length;
   const oldSearch=$("search").value;
   $("search").value="";
   renderQuotes();
@@ -146,8 +144,8 @@ async function runMarketDiagnostics(){
    item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
   $("search").value=oldSearch;
   renderQuotes();
-  requireStage(rows.length>1,
-   "ردیف‌های دارای قیمت واقعی LBank در جدول: "+rows.length);
+  requireStage(storedCount===quotes.length&&rows.length>1,
+   "قیمت‌های ثبت‌شده در وضعیت برنامه: "+storedCount+"؛ ردیف‌های دارای قیمت در جدول: "+rows.length+"؛ قراردادهای فهرست‌شده: "+contracts.length);
   try{persist()}catch(storageError){throw new Error("ذخیره وضعیت برنامه ناموفق بود: "+(storageError.message||storageError))}
  }catch(error){
   if(stageIndex<stages.length&&(!results.length||results[results.length-1].ok))fail(error.message||String(error));
