@@ -68,7 +68,8 @@ async function main() {
     WebSocketImpl: FakeWebSocket,
     pairs: ["GOLDUSDT"],
     now: () => 1700000000123,
-    timeoutMs: 1000
+    timeoutMs: 1000,
+    fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
   const ws = FakeWebSocket.instances[0];
   assert.equal(ws.url, "wss://openapi.lbank.com/wss/openapi/public");
@@ -121,7 +122,8 @@ async function main() {
     WebSocketImpl: FakeWebSocket,
     pairs: manyPairs,
     now: () => 1700000000123,
-    timeoutMs: 1000
+    timeoutMs: 1000,
+    fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
   const manySocket = FakeWebSocket.instances[1];
   manySocket.open();
