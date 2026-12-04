@@ -8,7 +8,6 @@
   const DEFAULT_TIMEOUT_MS = 15000;
   const quotesBySymbol = new Map();
   let linearSymbolsCache = null;
-  let snapshotLoaded = false;
   const diagnostics = {
     connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
     rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
@@ -20,7 +19,6 @@
     close();
     quotesBySymbol.clear();
     linearSymbolsCache = null;
-    snapshotLoaded = false;
     Object.assign(diagnostics, {
       connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
       rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
@@ -88,17 +86,31 @@
 
   async function getLinearUsdtSymbols(options) {
     if (linearSymbolsCache) return linearSymbolsCache.slice();
-    const payload = await request("/api/v3/market/symbols", { category: "linear" }, options);
-    const rows = rowsFromPayload(payload);
-    const symbols = rows.filter(item => {
-      if (!item || !item.symbol) return false;
-      const symbol = String(item.symbol).trim().toUpperCase();
-      const status = String(item.status || "online").toLowerCase();
-      const stateOk = item.state === undefined || Number(item.state) === 1;
-      const quoteOk = !item.quoteCoin || String(item.quoteCoin).toUpperCase() === "USDT";
-      return /^[A-Z0-9]+USDT$/.test(symbol) && status === "online" && stateOk && quoteOk;
-    }).map(item => String(item.symbol).trim().toUpperCase());
-    linearSymbolsCache = Array.from(new Set(symbols)).sort();
+    const config = options || {};
+    const fetchImpl = config.fetchImpl || root.fetch.bind(root);
+    let response;
+    try {
+      response = await fetchImpl("./lbank-symbols.json", {
+        headers: { "Accept": "application/json" }
+      });
+    } catch (error) {
+      throw new Error("فهرست نمادهای LBank از فایل برنامه دریافت نشد: " +
+        String(error && error.message || error));
+    }
+    if (!response || !response.ok) {
+      throw new Error("فهرست نمادهای LBank در دسترس نیست؛ HTTP " +
+        (response ? response.status : "بدون پاسخ"));
+    }
+    const payload = await response.json();
+    const symbols = Array.isArray(payload) ? payload :
+      (payload && Array.isArray(payload.symbols) ? payload.symbols : []);
+    linearSymbolsCache = Array.from(new Set(symbols.map(item =>
+      String(item && (item.symbol || item) || "").trim().toUpperCase()
+    ).filter(symbol => /^[A-Z0-9]+USDT$/.test(symbol)))).sort();
+    if (!linearSymbolsCache.length) {
+      linearSymbolsCache = null;
+      throw new Error("فهرست نمادهای فعال USDT فیوچرز خالی است.");
+    }
     return linearSymbolsCache.slice();
   }
 
@@ -108,43 +120,6 @@
       chunks.push(pairs.slice(i, i + MAX_PAIRS_PER_TOPIC));
     }
     return chunks;
-  }
-
-  async function loadTickerSnapshot(pairs, options) {
-    const chunks = [];
-    for (let i = 0; i < pairs.length; i += 100) {
-      chunks.push(pairs.slice(i, i + 100));
-    }
-    const quotes = [];
-    for (const group of chunks) {
-      const payload = await request("/api/v3/market/tickers", {
-        category: "linear",
-        symbols: group
-      }, options);
-      rowsFromPayload(payload).forEach(item => {
-        const symbol = String(item && item.symbol || "").trim().toUpperCase();
-        if (!symbol || !group.includes(symbol)) return;
-        const last = validPrice(item.lastPrice);
-        const mark = validPrice(item.markPrice);
-        const price = last || mark;
-        if (!price) return;
-        const timestamp = Number(item.ts || item.timestamp) || Date.now();
-        const updatedAt = new Date(timestamp).toISOString();
-        quotes.push({
-          symbol,
-          description: symbol + " · LBank Perpetual",
-          source: "LBank Perpetual",
-          price,
-          priceKind: last ? "Last Price" : "Mark Price",
-          currency: "USDT",
-          updatedAt,
-          receivedAt: updatedAt,
-          status: "Live",
-          markPrice: mark || null
-        });
-      });
-    }
-    return quotes;
   }
 
   function clearPing() {
@@ -292,14 +267,8 @@
     const cached = Array.from(quotesBySymbol.values())
       .filter(row => pairs.includes(row.symbol));
     if (socket && socket.readyState === 1 && cached.length) return cached;
-    if (!snapshotLoaded) {
-      const snapshot = await loadTickerSnapshot(pairs, config);
-      snapshot.forEach(row => quotesBySymbol.set(row.symbol, row));
-      snapshotLoaded = true;
-    }
-    await connect(pairs, config);
-    const selected = Array.from(quotesBySymbol.values())
-      .filter(row => pairs.includes(row.symbol));
+    const rows = await connect(pairs, config);
+    const selected = rows.filter(row => pairs.includes(row.symbol));
     if (!selected.length) {
       throw new Error("LBank برای نمادهای درخواستی قیمت معتبری ارسال نکرد: " + pairs.join(", "));
     }
