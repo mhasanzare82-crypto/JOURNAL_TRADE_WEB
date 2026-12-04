@@ -119,8 +119,10 @@ async function runMarketDiagnostics(){
   requireStage(!!diagnostics.socketOpenedAt,
    diagnostics.lastError||"اتصال WebSocket برقرار شد: "+window.LBankFeed.websocketUrl);
   const expectedTopics=Math.ceil(symbols.length/30);
-  requireStage(diagnostics.subscriptionSentAt&&diagnostics.subscribedPairs.length===symbols.length&&expectedTopics>0,
-   "تعداد نمادهای ارسالی: "+diagnostics.subscribedPairs.length+"؛ تعداد گروه‌های اشتراک موردنیاز: "+expectedTopics+"؛ حداکثر ۳۰ نماد در هر گروه.");
+  requireStage(diagnostics.subscriptionSentAt&&diagnostics.subscribedPairs.length===symbols.length&&
+   diagnostics.subscriptionMessagesSent===expectedTopics&&expectedTopics>0,
+   "تعداد نمادهای ارسالی: "+diagnostics.subscribedPairs.length+"؛ پیام‌های اشتراک ارسال‌شده: "+
+   diagnostics.subscriptionMessagesSent+"؛ گروه‌های موردنیاز: "+expectedTopics+"؛ حداکثر ۳۰ نماد در هر گروه.");
   requireStage(diagnostics.rawMessageCount>0,
    "تعداد پیام‌های خام دریافت‌شده: "+diagnostics.rawMessageCount);
   let deadline=Date.now()+25000;
