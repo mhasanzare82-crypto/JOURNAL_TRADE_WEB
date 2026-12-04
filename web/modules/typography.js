@@ -60,7 +60,7 @@ export function createTypography({ $, S, persist }) {
   function cssFamily(value) {
     return ["system-ui", "serif", "sans-serif", "monospace"].includes(value)
       ? value
-      : '"' + value.replace(/"/g, "\\\\\"") + '"';
+      : '"' + value + '"';
   }
 
   function apply() {
@@ -74,22 +74,29 @@ export function createTypography({ $, S, persist }) {
 
   function appendTextRun(fragment, text) {
     if (!text) return;
-    const runs = text.match(/[\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FF]+|[A-Za-z]+|[^\\u0600-\\u06FF\\u0750-\\u077F\\u08A0-\\u08FFA-Za-z]+/g) || [text];
-    runs.forEach(run => {
-      if (PERSIAN_RE.test(run)) {
+    let run = "";
+    let kind = "";
+    const flush = () => {
+      if (!run) return;
+      if (kind === "fa" || kind === "en") {
         const span = document.createElement("span");
-        span.className = "typography-persian-text";
-        span.textContent = run;
-        fragment.appendChild(span);
-      } else if (LATIN_RE.test(run)) {
-        const span = document.createElement("span");
-        span.className = "typography-english-text";
+        span.className = kind === "fa" ? "typography-persian-text" : "typography-english-text";
         span.textContent = run;
         fragment.appendChild(span);
       } else {
         fragment.appendChild(document.createTextNode(run));
       }
-    });
+      run = "";
+    };
+    for (const character of Array.from(text)) {
+      const code = character.codePointAt(0);
+      const nextKind = (code >= 0x0600 && code <= 0x08FF) ? "fa"
+        : (/[A-Za-z]/.test(character) ? "en" : "neutral");
+      if (run && nextKind !== kind) flush();
+      kind = nextKind;
+      run += character;
+    }
+    flush();
   }
 
   function formatTextNode(node) {
