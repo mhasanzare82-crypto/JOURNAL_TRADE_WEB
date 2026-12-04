@@ -87,16 +87,17 @@ async function getLbank(){
 async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
- button.disabled=true;button.textContent="در حال آزمایش دریافت همه قیمت‌ها از LBank…";
- host.textContent="در حال ارسال یک درخواست مستقیم برای تمام تیکرهای بازار USDT Perpetual.";
+ button.disabled=true;button.textContent="در حال آزمایش دریافت همه قراردادها و قیمت‌های LBank…";
+ host.textContent="در حال ارسال درخواست یک‌جای فهرست تمام قراردادهای فیوچرز خطی و سپس درخواست یک‌جای تمام تیکرها.";
  const results=[];
  const stages=[
   "بارگذاری سرویس مستقیم LBank",
-  "ارسال دقیقاً یک درخواست برای تمام قراردادهای خطی",
-  "دریافت پاسخ کامل بازار از LBank",
+  "ارسال دقیقاً یک درخواست برای فهرست تمام قراردادهای فیوچرز",
+  "اعتبارسنجی فهرست کامل قراردادهای فعال USDT",
+  "ارسال دقیقاً یک درخواست برای تمام تیکرهای فیوچرز خطی",
+  "دریافت و اعتبارسنجی پاسخ قیمت‌های بازار",
   "اعتبارسنجی قیمت واقعی GOLDUSDT",
-  "اعتبارسنجی قیمت چند قرارداد USDT Perpetual",
-  "ثبت قیمت‌ها در وضعیت برنامه",
+  "ثبت قیمت چند قرارداد در وضعیت برنامه",
   "نمایش قیمت‌های دریافتی در جدول"
  ];
  let stageIndex=0;
@@ -104,10 +105,17 @@ async function runMarketDiagnostics(){
  const fail=detail=>{results.push({name:stages[stageIndex],ok:false,detail});stageIndex++};
  const requireStage=(condition,detail)=>{if(!condition){fail(detail);throw new Error(detail)}pass(detail)};
  try{
-  requireStage(!!window.LBankFeed&&typeof window.LBankFeed.fetchAll==="function"&&
-   typeof window.LBankFeed.resetDiagnostics==="function",
-   "ماژول دریافت مستقیم قیمت LBank بارگذاری شده است.");
+  requireStage(!!window.LBankFeed&&typeof window.LBankFeed.fetchLinearUsdtSymbols==="function"&&
+   typeof window.LBankFeed.fetchAll==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
+   "ماژول دریافت فهرست قراردادها و قیمت‌های LBank بارگذاری شده است.");
   window.LBankFeed.resetDiagnostics();
+  const contracts=await window.LBankFeed.fetchLinearUsdtSymbols({fetchImpl:fetch.bind(window)});
+  const symbolDiagnostics=window.LBankFeed.getDiagnostics();
+  requireStage(symbolDiagnostics.symbolListRequestsSent===1&&
+   symbolDiagnostics.symbolListEndpoint==="/api/v3/market/symbols",
+   "یک درخواست POST به "+symbolDiagnostics.symbolListEndpoint+" با category=linear ارسال شد.");
+  requireStage(contracts.length>2&&contracts.includes("GOLDUSDT"),
+   "تعداد قراردادهای فعال USDT فیوچرز: "+contracts.length+"؛ نمونه: "+contracts.slice(0,12).join("، "));
   const quotes=await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)});
   const diagnostics=window.LBankFeed.getDiagnostics();
   requireStage(diagnostics.requestsSent===1&&diagnostics.endpoint==="/api/v3/market/tickers-full"&&
@@ -118,18 +126,18 @@ async function runMarketDiagnostics(){
   const gold=quotes.find(item=>item.symbol==="GOLDUSDT");
   requireStage(!!gold&&Number(gold.price)>0,
    gold?"قیمت واقعی GOLDUSDT از LBank: "+gold.price:
-   "GOLDUSDT در پاسخ یافت نشد؛ نمونه نمادها: "+quotes.slice(0,15).map(item=>item.symbol).join("، "));
+   "GOLDUSDT در پاسخ قیمت یافت نشد؛ نمونه نمادها: "+quotes.slice(0,15).map(item=>item.symbol).join("، "));
   requireStage(quotes.filter(item=>item.symbol!=="GOLDUSDT").length>1,
-   "چند نماد دیگر نیز قیمت معتبر دریافت کردند: "+quotes.slice(0,12).map(item=>item.symbol).join("، "));
+   "قیمت چند قرارداد دیگر نیز دریافت شد: "+quotes.slice(0,12).map(item=>item.symbol).join("، "));
   const cache=new Map(S.quotes.map(item=>[item.source+"|"+norm(item.symbol),item]));
   quotes.forEach(item=>cache.set("LBank Perpetual|"+norm(item.symbol),item));
-  S.lbankSymbols=quotes.map(item=>item.symbol);
+  S.lbankSymbols=contracts;
   S.lbankLastSuccessAt=Date.now();
   S.lbankFailures=0;
   S.lbankError="";
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
   requireStage(S.quotes.filter(item=>item.source==="LBank Perpetual"&&Number(item.price)>0).length===quotes.length,
-   "تعداد قیمت‌های LBank ثبت‌شده در برنامه: "+quotes.length);
+   "تعداد قیمت‌های LBank ثبت‌شده در برنامه: "+quotes.length+"؛ تعداد قراردادهای فهرست‌شده: "+contracts.length);
   const oldSearch=$("search").value;
   $("search").value="";
   renderQuotes();
@@ -147,9 +155,9 @@ async function runMarketDiagnostics(){
  }finally{
   const passed=results.filter(item=>item.ok===true).length;
   const failed=results.filter(item=>item.ok===false).length;
-  host.innerHTML="<div style='padding:8px 0;font-weight:bold;color:"+(failed?"var(--r)":"var(--g)")+"'>نتیجه تست درخواست یک‌جای LBank: "+passed+"/"+stages.length+" مرحله موفق"+(failed?"؛ اولین خطا در مرحله "+(results.findIndex(item=>item.ok===false)+1):"")+"</div>"+
+  host.innerHTML="<div style='padding:8px 0;font-weight:bold;color:"+(failed?"var(--r)":"var(--g)")+"'>نتیجه تست یک‌جای قراردادها و قیمت‌های LBank: "+passed+"/"+stages.length+" مرحله موفق"+(failed?"؛ اولین خطا در مرحله "+(results.findIndex(item=>item.ok===false)+1):"")+"</div>"+
    results.map((item,index)=>"<div style='padding:7px 0;border-bottom:1px solid var(--line)'><b style='color:"+(item.ok===true?"var(--g)":item.ok===false?"var(--r)":"var(--m)")+"'>"+(item.ok===true?"✓ ":item.ok===false?"✕ ":"– ")+(index+1)+". "+esc(item.name)+"</b><div style='overflow-wrap:anywhere'>"+esc(item.detail)+"</div></div>").join("");
-  button.disabled=false;button.textContent="اجرای دوباره تست همه نمادهای LBank";
+  button.disabled=false;button.textContent="اجرای دوباره تست ۸ مرحله‌ای LBank";
  }
 }
 
