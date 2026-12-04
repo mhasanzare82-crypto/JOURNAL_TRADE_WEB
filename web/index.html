@@ -246,8 +246,10 @@ function quoteAge(q){const stamp=Date.parse(q.receivedAt||q.updatedAt||"");if(!N
 function ensureMarketCategoryState(){
  const current=S.settings.marketCategories&&typeof S.settings.marketCategories==="object"?S.settings.marketCategories:{};
  const groups=Array.isArray(current.groups)?current.groups:[];
- const assignments=current.assignments&&typeof current.assignments==="object"&&!Array.isArray(current.assignments)?current.assignments:{};
- S.settings.marketCategories={groups:groups.filter(item=>item&&typeof item.id==="string"&&typeof item.name==="string"&&item.name.trim()).map(item=>({id:item.id,name:item.name.trim(),color:/^#[0-9a-f]{6}$/i.test(item.color||"")?item.color:"#3985ff"})),assignments:Object.assign({},assignments)};
+ const validGroups=groups.filter(item=>item&&typeof item.id==="string"&&typeof item.name==="string"&&item.name.trim()).map(item=>({id:item.id,name:item.name.trim(),color:/^#[0-9a-f]{6}$/i.test(item.color||"")?item.color:"#3985ff"}));
+ const validIds=new Set(validGroups.map(item=>item.id)),assignments=current.assignments&&typeof current.assignments==="object"&&!Array.isArray(current.assignments)?current.assignments:{},cleanAssignments={};
+ Object.entries(assignments).forEach(([symbol,id])=>{const key=norm(symbol);if(key&&validIds.has(id))cleanAssignments[key]=id});
+ S.settings.marketCategories={groups:validGroups,assignments:cleanAssignments};
 }
 function marketCategoryState(){ensureMarketCategoryState();return S.settings.marketCategories}
 function marketCategoryIdForSymbol(symbol){return marketCategoryState().assignments[norm(symbol)]||""}
@@ -300,7 +302,9 @@ function bindMarketCategories(){
    const name=prompt("نام جدید دسته‌بندی را وارد کن:",group.name);if(name===null)return;
    const cleaned=name.trim();if(!cleaned){alert("نام دسته‌بندی نمی‌تواند خالی باشد.");return}
    if(state.groups.some(item=>item.id!==group.id&&item.name.toLocaleLowerCase()===cleaned.toLocaleLowerCase())){alert("دسته‌ای با این نام از قبل وجود دارد.");return}
-   group.name=cleaned;
+   const color=prompt("کد رنگ دسته‌بندی را وارد کن (HEX):",group.color);if(color===null)return;
+   const cleanedColor=color.trim();if(!/^#[0-9a-f]{6}$/i.test(cleanedColor)){alert("کد رنگ باید مانند #3985ff باشد.");return}
+   group.name=cleaned;group.color=cleanedColor;
   }else if(button.dataset.marketCategoryAction==="delete"){
    if(!confirm("دسته «"+group.name+"» حذف شود؟ نمادهای آن به حالت بدون دسته‌بندی منتقل می‌شوند."))return;
    state.groups=state.groups.filter(item=>item.id!==group.id);
