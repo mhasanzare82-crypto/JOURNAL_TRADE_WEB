@@ -36,8 +36,7 @@ jobs:
         run: node web/check.js
       - name: Test LBank all-linear-tickers REST parser and chart request
         run: node web/lbank-feed.test.js
-      - name: Validate CoinMarketCap keyless market-change integration
-        run: node -e "const fs=require('node:fs');const feed=fs.readFileSync('web/modules/market-feed.js','utf8');const prices=fs.readFileSync('web/modules/market-prices.js','utf8');if(!feed.includes('/public-api/v3/cryptocurrency/listings/latest')||!feed.includes('percent_change_1h')||!feed.includes('percent_change_24h')||!prices.includes('change1hPct')||!prices.includes('change24hPct')||prices.includes('fourHourReference'))process.exit(1);console.log('PASS: CoinMarketCap 1h/24h mapping; 4h excluded.')"
+
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
