@@ -56,7 +56,7 @@ function lbankDrawCandles(rows){
  const padding={left:12,right:82,top:18,bottom:26},chartWidth=width-padding.left-padding.right,chartHeight=height-padding.top-padding.bottom;
  const min=Math.min(...data.map(item=>item.low)),max=Math.max(...data.map(item=>item.high)),range=max-min||Math.max(Math.abs(max)*.001,1);
  const y=value=>padding.top+(max-value)/range*chartHeight;
- ctx.font="11px "+(getComputedStyle(document.documentElement).getPropertyValue("--font-english-numbers").trim()||"Arial")+";ctx.strokeStyle="#263750";ctx.fillStyle="#91a2ba";
+ ctx.font="11px "+(getComputedStyle(document.documentElement).getPropertyValue("--font-english-numbers").trim()||"Arial");ctx.strokeStyle="#263750";ctx.fillStyle="#91a2ba";
  for(let index=0;index<=5;index++){
   const yy=padding.top+chartHeight*index/5,value=max-range*index/5;
   ctx.beginPath();ctx.moveTo(padding.left,yy);ctx.lineTo(width-padding.right,yy);ctx.stroke();
