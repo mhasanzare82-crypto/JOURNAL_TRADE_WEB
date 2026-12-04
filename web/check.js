@@ -183,7 +183,10 @@ for (const required of [
   'id="dailyTargetPct"', 'id="dailyActualPct"',
   'id="weeklyTargetPct"', 'id="weeklyActualPct"',
   'id="monthlyTargetPct"', 'id="monthlyActualPct"',
-  'aria-valuemin="-1000"', 'aria-valuemax="1000"', 'Math.max(-1000,Math.min(1000,p))', 'goal-progress-value', 'goal-zero',
+  'id="dailyDollarGoalBar"', 'id="dailyPercentGoalBar"', 'id="dailyDollarActualBar"', 'id="dailyPercentActualBar"',
+  'id="weeklyDollarGoalBar"', 'id="weeklyPercentGoalBar"', 'id="weeklyDollarActualBar"', 'id="weeklyPercentActualBar"',
+  'id="monthlyDollarGoalBar"', 'id="monthlyPercentGoalBar"', 'id="monthlyDollarActualBar"', 'id="monthlyPercentActualBar"',
+  'class="goal-field-progress"', 'role="progressbar"', 'function setGoalProgress(id,actual,target)', 'setGoalProgress(k+"DollarGoalBar"', 'setGoalProgress(k+"PercentActualBar"',
   'setTimeout(refresh,effectiveRefreshMs())',
   "scheduleRefresh();", "S.busy=false;"
 ]) {
