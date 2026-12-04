@@ -62,7 +62,7 @@ for (const required of [
   'id="monthlyTargetPct"', 'id="monthlyActualPct"',
   'aria-valuemax="1000"', 'Math.min(1000,p)',
   'setTimeout(refresh,effectiveRefreshMs())',
-  'scheduleRefresh();\\n }\\n}\\nfunction quoteAge'
+  "scheduleRefresh();", "S.busy=false;"
 ]) {
   if (!html.includes(required)) throw new Error("Missing dashboard or continuous-refresh implementation: " + required);
 }
