@@ -21,6 +21,7 @@ export function createNumberDisplay({S}) {
   if(input.type!=="number"&&input.dataset.persianNumeric!=="true")return;
   if(input.type==="number"){input.type="text";input.inputMode=input.inputMode||"decimal";}
   input.dataset.persianNumeric="true";
+  const placeholder=input.getAttribute("placeholder");if(placeholder!==null)input.setAttribute("placeholder",enabled()?toPersian(toAscii(placeholder)):toAscii(placeholder));
   if(input.dataset.persianNumericBound==="true")return;
   input.dataset.persianNumericBound="true";
   input.addEventListener("input",()=>{const next=enabled()?toPersian(input.value):toAscii(input.value);if(next!==input.value){const start=input.selectionStart;input.value=next;if(start!==null)try{input.setSelectionRange(start,start)}catch{}}});
