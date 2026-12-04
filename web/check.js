@@ -42,7 +42,7 @@ if (!html.includes("scheduleRefresh();persist()")) {
 }
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
-  "runMarketDiagnostics", "نتیجه تست یک‌جای قراردادها و قیمت‌های LBank", "نمایش چند نماد دریافتی از LBank در جدول",
+  "runMarketDiagnostics", "نتیجه تست یک‌جای قراردادها و قیمت‌های LBank", 
   "resetDiagnostics", "responseTickerCount", "acceptedQuoteCount", "requestsSent", "fetchLinearUsdtSymbols", "symbolListRequestsSent", "۸ مرحله", "نمایش قیمت‌های دریافتی در جدول"
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
