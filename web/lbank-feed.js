@@ -7,6 +7,7 @@
   const MAX_PAIRS_PER_TOPIC = 30;
   const DEFAULT_TIMEOUT_MS = 15000;
   const quotesBySymbol = new Map();
+  let linearSymbolsCache = null;
   const diagnostics = {
     connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
     rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
@@ -17,6 +18,7 @@
   function resetDiagnostics() {
     close();
     quotesBySymbol.clear();
+    linearSymbolsCache = null;
     Object.assign(diagnostics, {
       connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
       rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
@@ -83,6 +85,7 @@
   }
 
   async function getLinearUsdtSymbols(options) {
+    if (linearSymbolsCache) return linearSymbolsCache.slice();
     const payload = await request("/api/v3/market/symbols", { category: "linear" }, options);
     const rows = rowsFromPayload(payload);
     const symbols = rows.filter(item => {
@@ -93,7 +96,8 @@
       const quoteOk = !item.quoteCoin || String(item.quoteCoin).toUpperCase() === "USDT";
       return /^[A-Z0-9]+USDT$/.test(symbol) && status === "online" && stateOk && quoteOk;
     }).map(item => String(item.symbol).trim().toUpperCase());
-    return Array.from(new Set(symbols)).sort();
+    linearSymbolsCache = Array.from(new Set(symbols)).sort();
+    return linearSymbolsCache.slice();
   }
 
   function chunkPairs(pairs) {
