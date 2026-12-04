@@ -1,29 +1,8 @@
-const http = require("node:http");
-const fs = require("node:fs");
-const path = require("node:path");
 const { chromium } = require("playwright");
-
-const root = path.resolve("web");
-const server = http.createServer((request, response) => {
-  const pathname = new URL(request.url, "http://127.0.0.1").pathname;
-  const file = path.resolve(root, "." + pathname);
-  if (!file.startsWith(root + path.sep) && file !== root) {
-    response.writeHead(403).end("Forbidden");
-    return;
-  }
-  fs.readFile(file, (error, data) => {
-    if (error) {
-      response.writeHead(404).end("Not found");
-      return;
-    }
-    response.writeHead(200, { "Content-Type": file.endsWith(".js") ? "text/javascript; charset=utf-8" :
-      file.endsWith(".json") ? "application/json; charset=utf-8" : "text/html; charset=utf-8" });
-    response.end(data);
-  });
-});
+const { startWorkerTestServer } = require("../worker/test-server.mjs");
 
 async function main() {
-  await new Promise(resolve => server.listen(4174, "127.0.0.1", resolve));
+  const local = await startWorkerTestServer("web", 0);
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
@@ -31,7 +10,10 @@ async function main() {
       if (message.type() === "error") console.error("Browser console:", message.text());
     });
     page.on("pageerror", error => console.error("Browser page error:", error.message));
-    await page.goto("http://127.0.0.1:4174/index.html", { waitUntil: "load" });
+    await page.addInitScript(proxyUrl => {
+      window.JOURNAL_LBANK_PROXY_URL = proxyUrl;
+    }, local.origin);
+    await page.goto(local.origin + "/index.html", { waitUntil: "load" });
     await page.waitForFunction(() =>
       document.readyState === "complete" && window.LBankFeed &&
       typeof S !== "undefined" && !S.busy, null, { timeout: 45000 }
@@ -39,25 +21,23 @@ async function main() {
     await page.locator('[data-page="marketPrices"]').click();
     await page.locator("#runMarketDiagnostics").click();
     await page.waitForFunction(() =>
-      document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست همه نمادهای LBank"),
-      null, { timeout: 60000 }
+      document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست ۸ مرحله‌ای LBank"),
+      null, { timeout: 90000 }
     );
     const report = await page.locator("#marketDiagnostics").innerText();
-    console.log("INTEGRATED LBank APP DIAGNOSTIC REPORT:\n" + report);
+    console.log("INTEGRATED LBank WORKER DIAGNOSTIC REPORT:\\n" + report);
     const passedStages = (report.match(/✓/g) || []).length;
-    if (!report.includes("7/7 مرحله موفق") || passedStages < 7 || report.includes("✕")) {
-      throw new Error("The integrated LBank app diagnostic did not pass all seven stages.");
+    if (!report.includes("8/8 مرحله موفق") || passedStages !== 8 || report.includes("✕")) {
+      throw new Error("The integrated Worker/LBank diagnostic did not pass all eight stages.");
     }
-    console.log("PASS: real LBank all-linear-tickers data passed API, parsing, GOLDUSDT, multi-symbol, app-state, and DOM rendering checks.");
+    console.log("PASS: eight live LBank stages passed through the Worker and rendered in the actual journal table.");
   } finally {
     await browser.close();
-    server.close();
+    await local.close();
   }
 }
 
 main().catch(error => {
-  console.error("FAIL: Integrated LBank app diagnostic failed: " +
-    (error && error.stack || error));
-  server.close();
+  console.error("FAIL: integrated Worker diagnostic failed: " + (error && error.stack || error));
   process.exitCode = 1;
 });
