@@ -17,3 +17,5 @@ GitHub Actions creates both:
 - `Journal-Trade-Portable-1.0.0-x64.exe` — portable executable.
 
 The executables are published as the `journal-trade-windows-exe` workflow artifact.
+
+The Windows workflow first generates the active LBank symbol list used by the existing application validation checks.
