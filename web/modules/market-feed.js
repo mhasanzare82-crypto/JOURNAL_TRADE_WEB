@@ -70,7 +70,8 @@ export function createMarketFeed(deps) {
    bySymbol.set(symbol,{change1hPct:Number.isFinite(one)?one:null,change24hPct:Number.isFinite(day)?day:null,updatedAt:quote.last_updated||asset.last_updated||null,cmcId:asset.id});
   });
   const result=new Map();
-  (S.lbankSymbols||[]).forEach(pair=>{
+  const knownPairs=[...new Set([...(S.lbankSymbols||[]),...S.quotes.filter(item=>String(item.source||"").toLowerCase().includes("lbank")).map(item=>item.symbol)])];
+  knownPairs.forEach(pair=>{
    const symbol=String(pair).toUpperCase().replace(/USDT$/,"");
    const value=bySymbol.get(symbol);
    if(value)result.set(String(pair).toUpperCase(),value);
@@ -89,8 +90,7 @@ export function createMarketFeed(deps) {
   if(S.busy)return;
   S.busy=true;
   try{
-   const [lbankResult,biquoteResult]=await Promise.allSettled([getLbank(),getBiQuote()]);
-   const cmcResult=lbankResult.status==="fulfilled"?(await Promise.allSettled([getCoinMarketCapCached()]))[0]:{status:"rejected",reason:new Error("LBank symbols unavailable for CoinMarketCap mapping")};
+   const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);
    const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
    if(lbankResult.status==="fulfilled"){
     lbankResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
@@ -128,8 +128,9 @@ export function createMarketFeed(deps) {
     :"LBank ✕ ("+S.lbankError+")";
    const biquoteText=biquoteResult.status==="fulfilled"
     ?"BiQuote ✓ ("+biquoteResult.value.length+" نماد)"
-    :"BiQuote ✕";
-   $("status").textContent=lbankText+" · "+biquoteText;
+    :"BiQuote ✕ ("+(biquoteResult.reason?.message||"خطای نامشخص")+")";
+   const cmcText=cmcResult.status==="fulfilled"?"CoinMarketCap ✓ ("+cmcResult.value.size+" نماد)":"CoinMarketCap ✕ ("+(cmcResult.reason?.message||"خطای نامشخص")+")";
+   $("status").textContent=lbankText+" · "+biquoteText+" · "+cmcText;
   }catch(error){
    console.error("Price refresh failed:",error);
    $("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد: "+(error.message||error);
