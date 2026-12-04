@@ -9,7 +9,7 @@ export function createNumberDisplay({S}) {
  const enabled=()=>!!S.settings.persianDigits;
  function skipText(node){
   const parent=node&&node.parentElement;
-  return !parent||!!parent.closest("input,textarea,select,script,style,[contenteditable='true']");
+  return !parent||!!parent.closest("input,textarea,script,style,[contenteditable='true']");
  }
  function updateText(node){
   if(!node||node.nodeType!==Node.TEXT_NODE||skipText(node))return;
