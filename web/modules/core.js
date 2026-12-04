@@ -1,4 +1,4 @@
-const asciiDigits=value=>String(value??"").replace(/[۰-۹٠-٩]/g,char=>String("۰۱۲۳۴۵۶۷۸۹".indexOf(char)>=0?"۰۱۲۳۴۵۶۷۸۹".indexOf(char):"٠١٢٣٤٥٦٧٨٩".indexOf(char))).replace(/[٬,]/g,"").replace(/[٫]/g,".");
+const asciiDigits=value=>{const normalized=String(value??"").replace(/[۰-۹٠-٩]/g,char=>{const p="۰۱۲۳۴۵۶۷۸۹".indexOf(char);return String(p>=0?p:"٠١٢٣٤٥٦٧٨٩".indexOf(char))}).replace(/[٬]/g,"").replace(/[٫]/g,".");return normalized.includes(".")?normalized.replace(/,/g,""):normalized.replace(/,/g,".")};
 export const num=v=>{const x=Number(asciiDigits(v));return Number.isFinite(x)?x:0};
 export const fmt=(v,d=4)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:d}):"—";
 export const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
