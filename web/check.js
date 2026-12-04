@@ -265,7 +265,7 @@ if (!all.includes('width:min(100%,520px)') || !all.includes('نمونه قیمت
 if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark ? markRaw : price)')) {
   throw new Error("LBank source decimal scale must be retained for grouping.");
 }
-console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");\n
+console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
 
 for (const id of ["fontPersianText","fontEnglishText","fontPersianNumbers","fontEnglishNumbers"]) {
   if (settingsMarkup.split('id="' + id + '"').length - 1 !== 1) {
