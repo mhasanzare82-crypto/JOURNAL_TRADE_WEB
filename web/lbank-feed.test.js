@@ -56,6 +56,22 @@ async function waitForSocket(index) {
   throw new Error("Fake WebSocket instance was not created.");
 }
 
+async function waitForSent(ws, count) {
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    if (ws.sent.length >= count) return;
+    await new Promise(resolve => setImmediate(resolve));
+  }
+  throw new Error("Expected subscription message " + count + " was not sent.");
+}
+
+function acknowledge(ws, request) {
+  ws.message({
+    tid: request.tid,
+    tps: request.tps[0],
+    data: { op: "sub", code: 200, message: "success" }
+  });
+}
+
 async function main() {
   const request = feed.request;
   let chartRequest;
@@ -124,15 +140,20 @@ async function main() {
     WebSocketImpl: FakeWebSocket,
     pairs: manyPairs,
     now: () => 1700000000123,
-    timeoutMs: 1000,
+    timeoutMs: 2000,
     fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
   const manySocket = await waitForSocket(1);
   manySocket.open();
-  const manySubscription = JSON.parse(manySocket.sent[0]);
-  assert.equal(manySocket.sent.length, 1);
-  assert.deepEqual(manySubscription.tps.map(topic => topic.p.pairs.length), [30, 30, 5]);
-  assert.equal(manySubscription.tps.every(topic => topic.t === "tick" && topic.ch === "linear"), true);
+  const manyRequests = [];
+  for (let index = 1; index <= 3; index += 1) {
+    await waitForSent(manySocket, index);
+    const request = JSON.parse(manySocket.sent[index - 1]);
+    manyRequests.push(request);
+    assert.equal(request.tps.length, 1);
+    assert.deepEqual(request.tps[0].p.pairs.length, [30, 30, 5][index - 1]);
+    acknowledge(manySocket, request);
+  }
   manySocket.message({
     tps: { t: "tick", ch: "linear", p: { pairs: ["COIN0USDT"] } },
     data: { s: "COIN0USDT", p: "1.25", m: "1.24", t: 1700000000123 }
@@ -140,8 +161,9 @@ async function main() {
   const manyQuotes = await manyPending;
   assert.equal(manyQuotes[0].symbol, "COIN0USDT");
   assert.equal(feed.getDiagnostics().subscribedPairs.length, 65);
-  assert.equal(feed.getDiagnostics().subscriptionMessagesSent, 1);
+  assert.equal(feed.getDiagnostics().subscriptionMessagesSent, 3);
   assert.equal(feed.getDiagnostics().subscriptionTopicsSent, 3);
+  assert.equal(feed.getDiagnostics().subscriptionAckCount, 3);
 
   feed.close();
   feed.resetDiagnostics();
@@ -152,43 +174,37 @@ async function main() {
     WebSocketImpl: FakeWebSocket,
     pairs: allPairs,
     now: () => 1700000000123,
-    timeoutMs: 1000,
+    timeoutMs: 10000,
     fetchImpl: async () => ({ ok: true, json: async () => ({ code: 200, data: { list: [] } }) })
   });
-  const batchSockets = [];
-  for (let index = 2; index < 8; index += 1) {
-    batchSockets.push(await waitForSocket(index));
+  const allSocket = await waitForSocket(2);
+  allSocket.open();
+  for (let index = 1; index <= 57; index += 1) {
+    await waitForSent(allSocket, index);
+    const request = JSON.parse(allSocket.sent[index - 1]);
+    assert.equal(request.tps.length, 1);
+    assert.equal(request.tps[0].p.pairs.length <= 30, true);
+    acknowledge(allSocket, request);
   }
-  batchSockets.forEach(ws => ws.open());
-  const batchMessages = batchSockets.map(ws => JSON.parse(ws.sent[0]));
-  assert.deepEqual(batchMessages.map(message => message.tps.length), [10, 10, 10, 10, 10, 7]);
-  assert.equal(batchMessages.every(message =>
-    message.tps.every(topic => topic.ch === "linear" && topic.p.pairs.length <= 30)
-  ), true);
-  assert.equal(feed.getDiagnostics().subscriptionMessagesSent, 6);
+  assert.equal(feed.getDiagnostics().subscriptionMessagesSent, 57);
   assert.equal(feed.getDiagnostics().subscriptionTopicsSent, 57);
+  assert.equal(feed.getDiagnostics().subscriptionAckCount, 57);
   assert.equal(feed.getDiagnostics().subscribedPairs.length, 1688);
 
-  batchSockets[0].message({
-    op: "sub",
-    data: { op: "sub", code: 200, message: "success" },
-    tps: batchMessages[0].tps[0]
-  });
-  batchSockets[0].message({
+  allSocket.message({
     tps: { t: "tick", ch: "linear", p: { pairs: ["GOLDUSDT"] } },
     data: { s: "GOLDUSDT", p: "2345.67", m: "2345.50", t: 1700000000123 }
   });
   const allQuotes = await allPending;
   assert.equal(allQuotes.some(row => row.symbol === "GOLDUSDT"), true);
-  batchSockets[4].message({
+  allSocket.message({
     tps: { t: "tick", ch: "linear", p: { pairs: ["COIN850USDT"] } },
     data: { s: "COIN850USDT", p: "2.50", m: "2.49", t: 1700000000123 }
   });
   assert.equal(feed.getDiagnostics().tickerCounts.GOLDUSDT, 1);
   assert.equal(feed.getDiagnostics().tickerCounts.COIN850USDT, 1);
-  assert.equal(feed.getDiagnostics().subscriptionAckCount, 1);
   feed.close();
-  console.log("PASS: direct LBank V3 futures WebSocket, 1,688-symbol subscription split across six bounded connections, per-topic acknowledgements, multi-connection ticker aggregation, mark-price fallback, and REST chart request.");
+  console.log("PASS: direct LBank V3 futures WebSocket, sequential one-topic subscription for all 1,688 symbols, 57 acknowledgements, ticker aggregation, mark-price fallback, and REST chart request.");
 }
 
 main().catch(error => {
