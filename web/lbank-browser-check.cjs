@@ -76,8 +76,8 @@ async function main() {
             const price = Number(message && message.data && (message.data.p || message.data.lastPrice || message.data.m || message.data.markPrice));
             if (symbol && price > 0) {
               probe.tickerCount += 1;
+              probe.tickerCount += 1;
               if (!probe.tickerSymbols.includes(symbol)) probe.tickerSymbols.push(symbol);
-              if (symbol === "GOLDUSDT") finish();
             }
           };
           ws.onerror = finish;
@@ -105,7 +105,7 @@ async function main() {
       console.log("LBank direct REST ticker probe: " + JSON.stringify(restProbe));
 
       const twoTopicProbe = await new Promise(resolve => {
-        const probe = { opened: false, ackCount: 0, errorCount: 0, tickerSymbols: [], rawSamples: [] };
+        const probe = { opened: false, ackCount: 0, errorCount: 0, tickerCount: 0, tickerSymbols: [], rawSamples: [] };
         let settled = false;
         let timer;
         let ws;
