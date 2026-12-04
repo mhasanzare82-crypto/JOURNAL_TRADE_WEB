@@ -41,6 +41,7 @@ export function createPersistence({KEY,S,num,now,ensureMarketCategoryState}) {
    if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);
    S.settings=Object.assign(S.settings,x.settings||{});
    S.settings.precision=Math.max(0,Math.min(10,Number.isInteger(Number(S.settings.precision))?Number(S.settings.precision):2));
+   S.settings.persianDigits=S.settings.persianDigits===true;
    if(!S.settings.precisionRules||typeof S.settings.precisionRules!=="object"||Array.isArray(S.settings.precisionRules))S.settings.precisionRules={};
    Object.keys(S.settings.precisionRules).forEach(key=>{
     const value=Number(S.settings.precisionRules[key]);
