@@ -34,6 +34,56 @@ async function main() {
     await page.goto("http://127.0.0.1:4173/lbank-probe.html");
     const result = await page.evaluate(async () => {
       const symbols = await window.LBankFeed.getLinearUsdtSymbols();
+      const singleTopicProbe = await new Promise(resolve => {
+        const probe = {
+          opened: false, ackCount: 0, errorCount: 0, tickerCount: 0,
+          tickerSymbols: [], rawSamples: []
+        };
+        let settled = false;
+        let timer;
+        let ws;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          try { if (ws) ws.close(); } catch (_) {}
+          resolve(probe);
+        };
+        try {
+          ws = new WebSocket(window.LBankFeed.websocketUrl);
+          timer = setTimeout(finish, 12000);
+          ws.onopen = () => {
+            probe.opened = true;
+            ws.send(JSON.stringify({
+              op: "sub",
+              ts: Date.now(),
+              tid: "journal-single-topic-full-list-probe",
+              tps: [{ t: "tick", ch: "linear", p: { pairs: symbols } }]
+            }));
+          };
+          ws.onmessage = event => {
+            const raw = String(event.data);
+            if (probe.rawSamples.length < 20) probe.rawSamples.push(raw.slice(0, 1000));
+            let message;
+            try { message = JSON.parse(raw); } catch (_) { return; }
+            const code = Number(message && message.data && message.data.code);
+            const operation = message && (message.op || (message.data && message.data.op));
+            if (operation === "sub" && Number.isFinite(code)) {
+              if (code === 200) probe.ackCount += 1;
+              else probe.errorCount += 1;
+            }
+            const symbol = String(message && message.data && (message.data.s || message.data.symbol) || "").toUpperCase();
+            const price = Number(message && message.data && (message.data.p || message.data.lastPrice || message.data.m || message.data.markPrice));
+            if (symbol && price > 0) {
+              probe.tickerCount += 1;
+              if (!probe.tickerSymbols.includes(symbol)) probe.tickerSymbols.push(symbol);
+              if (symbol === "GOLDUSDT") finish();
+            }
+          };
+          ws.onerror = finish;
+        } catch (_) { finish(); }
+      });
+      console.log("LBank single-topic full-symbol probe: " + JSON.stringify(singleTopicProbe));
       await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 30000 });
       const expectedTopicCount = Math.ceil(symbols.length / 30);
       const deadline = Date.now() + 25000;
@@ -48,6 +98,7 @@ async function main() {
       const diagnostics = window.LBankFeed.getDiagnostics();
       const pricedSymbols = Object.keys(diagnostics.tickerCounts);
       return {
+        singleTopicProbe,
         activeSymbolCount: symbols.length,
         subscribedSymbolCount: diagnostics.subscribedPairs.length,
         subscriptionRequestCount: diagnostics.subscriptionMessagesSent,
