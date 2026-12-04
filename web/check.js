@@ -88,6 +88,8 @@ if (!html.includes('c=closedTradesInRange("accountStats")') ||
 }
 for (const id of ['dailyActual','weeklyActual','monthlyActual','dailyActualPct','weeklyActualPct','monthlyActualPct']) {
   if (!dashboardMarkup.includes('id="' + id + '" type="text"') ||
+      !dashboardMarkup.includes('id="' + id + '" type="text"') ||
+      !dashboardMarkup.includes('id="' + id + '" type="text"') ||
       !dashboardMarkup.includes('id="' + id + '" type="text"')) {
     throw new Error('Goal actuals must be calculated from the selected date range: ' + id);
   }
@@ -115,8 +117,8 @@ for (const id of accountMetricIds) {
   }
 }
 for (const label of [
-  'بالانس اولیه ($)', 'بالانس فعلی ($)', 'عملکرد کل دلاری ($)',
-  'عملکرد کل درصدی', 'کل سود ($)', 'کل سود (%)', 'کل ضرر ($)',
+  'بالانس اولیه ($)', 'بالانس فعلی ($)', 'عملکرد بازه دلاری ($)',
+  'عملکرد بازه درصدی', 'کل سود ($)', 'کل سود (%)', 'کل ضرر ($)',
   'کل ضرر (%)', 'تعداد معاملات', 'تعداد معاملات سودده',
   'تعداد معاملات ضررده', 'میانگین سود هر معامله ($)',
   'میانگین ضرر هر معامله ($)', 'میانگین سود هر معامله نسبت به مارجین به درصد',
@@ -138,6 +140,8 @@ if (!html.includes('accountInitialBalance")].onchange') &&
   throw new Error('Initial account balance must be editable and persisted.');
 }
 
+if (!html.includes('.dashboard-layout .metric,.dashboard-layout .goal-progress-value,.dashboard-layout .goal-fields input,.dashboard-layout .account-performance-grid input{font-weight:700}')) throw new Error('Dashboard numeric values and goal inputs must be bold.');
+if (!html.includes('.dashboard-layout .muted,.dashboard-layout .pos,.dashboard-layout .neg,.dashboard-layout .metric.pos,.dashboard-layout .metric.neg{color:#fff!important}')) throw new Error('Dashboard text must use pure white regardless of metric status.');
 if (!html.includes('.dashboard-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))')) throw new Error('Dashboard must contain three equal desktop panels.');
 if (!html.includes('class="panel reserve-panel"')) throw new Error('Dashboard reserved panel is missing.');
 if (!html.includes('.account-performance-grid{grid-template-columns:1fr;')) throw new Error('Account metrics must stack at full width.');
