@@ -286,7 +286,7 @@ for (const marker of ['data-market-sort="symbol"','data-market-sort="change1h"',
   if (!all.includes(marker)) throw new Error("Market percentage/sorting feature is missing: " + marker);
 }
 
-if (!marketRenderer.includes('sortRows(rows).map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
+if (!marketRenderer.includes('sortedRows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
   throw new Error("Market category filtering must retain every matching quote row.");
 }
 if (!/ensureMarketCategoryState\(\);\s*S\.goals=Object\.assign\(S\.goals,x\.goals\|\|\{\}\)/.test(all)) {
