@@ -30,11 +30,11 @@ for (const file of [{ name: "app.js", source: app }, ...moduleFiles]) {
 }
 new vm.Script(feed, { filename: "web/lbank-feed.js" });
 
-const all = [html, styles, feed, app, ...moduleFiles.map(file => file.source)].join("\n");
+const all = [html, styles, feed, proxyConfig, app, ...moduleFiles.map(file => file.source)].join("\n");
 for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
-  'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
+  'id="lbankChartCanvas"', 'src="./lbank-feed.js"', 'src="./lbank-config.js"', 'id="lbankHistory"', "createLbankHistory", "indexedDB",
   "localStorage", "getLbank", "getBiQuote", "lbankRequest",
   "GOLDUSDT", "item.c", "item.m",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
