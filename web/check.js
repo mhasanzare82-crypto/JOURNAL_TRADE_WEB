@@ -188,8 +188,8 @@ for (const required of ['function performanceTradePercent(t)', 'function renderP
 
 const tradingCabinNav = [...html.matchAll(/<button data-page="tradingCabin">کابین معاملات<\/button>/g)];
 if (tradingCabinNav.length !== 1) throw new Error("Trading cabin navigation tab must exist exactly once.");
-const tradingCabinPages = [...html.matchAll(/<section id="tradingCabin" class="page">([\\s\\S]*?)<\\/section>/g)];
+const tradingCabinPages = [...html.matchAll(/<section id="tradingCabin" class="page">([\s\S]*?)<\/section>/g)];
 if (tradingCabinPages.length !== 1 || !tradingCabinPages[0][1].includes("<h2>کابین معاملات</h2>")) throw new Error("Trading cabin must have one empty placeholder page with its title.");
-if (/<(?:input|button|select|textarea)\\b/.test(tradingCabinPages[0][1])) throw new Error("Trading cabin placeholder must not include controls yet.");
+if (/<(?:input|button|select|textarea)\b/.test(tradingCabinPages[0][1])) throw new Error("Trading cabin placeholder must not include controls yet.");
 if (!html.includes('function show(page){document.querySelectorAll(".page")')) throw new Error("Generic page navigation must support the trading cabin tab.");
 console.log("PASS: empty Trading Cabin tab and page navigation.");
