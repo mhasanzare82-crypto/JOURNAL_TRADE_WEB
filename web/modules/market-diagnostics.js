@@ -1,5 +1,5 @@
 export function createMarketDiagnostics(deps) {
- const { $, S, renderQuotes, persist, esc } = deps;
+ const { $, S, norm, renderQuotes, persist, esc } = deps;
 async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
@@ -46,13 +46,13 @@ async function runMarketDiagnostics(){
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
   requireStage(S.quotes.filter(item=>item.source==="LBank Perpetual"&&Number(item.price)>0).length===quotes.length,
    "تعداد قیمت‌های LBank ثبت‌شده در برنامه: "+quotes.length);
-  const oldSearch=$("search").value;
-  $("search").value="";
+  const oldSearch=$("search").value,oldCategory=$("marketCategoryFilter").value;
+  $("search").value="";$("marketCategoryFilter").value="all";
   renderQuotes();
   const rows=Array.from($("quotes").querySelectorAll("tr")).filter(item=>
-   item.cells.length>=4&&item.cells[2].textContent.trim()==="LBank Perpetual"&&
-   item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
-  $("search").value=oldSearch;
+   item.cells.length>=5&&item.cells[3].textContent.trim()==="LBank Perpetual"&&
+   item.cells[4].textContent.trim()!==""&&item.cells[4].textContent.trim()!=="—");
+  $("search").value=oldSearch;$("marketCategoryFilter").value=oldCategory;
   renderQuotes();
   requireStage(rows.length>1,
    "ردیف‌های دارای قیمت واقعی LBank در جدول: "+rows.length);
