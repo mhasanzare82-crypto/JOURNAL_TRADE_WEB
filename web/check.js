@@ -249,7 +249,8 @@ for (const required of [
     throw new Error("Market symbol categorization feature is missing: " + required);
   }
 }
-if (!marketSection.includes('rows.map(item=>') || marketSection.includes('rows.slice(0,500)')) {
+const marketRenderer = html.slice(html.indexOf("function renderQuotes()"), html.indexOf("function closedTradesInRange"));
+if (!marketRenderer.includes('rows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
   throw new Error("Market category filtering must retain every matching quote row.");
 }
 if (!html.includes('ensureMarketCategoryState();S.goals=Object.assign(S.goals,x.goals||{})')) {
