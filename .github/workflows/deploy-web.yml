@@ -17,11 +17,12 @@ permissions:
 
 concurrency:
   group: pages-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   validate:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -36,9 +37,10 @@ jobs:
       - name: Test LBank futures WebSocket ticker parser and REST chart request
         run: node web/lbank-feed.test.js
       - name: Install Chromium browser test dependency
+        timeout-minutes: 12
         run: |
-          npm install --no-save playwright
-          npx playwright install --with-deps chromium
+          timeout 8m npm install --no-save --no-audit --no-fund playwright
+          timeout 3m npx playwright install chromium
       - name: Test LBank live request from a real browser origin
         run: node web/lbank-browser-check.cjs
       - name: Run integrated live LBank app diagnostic
