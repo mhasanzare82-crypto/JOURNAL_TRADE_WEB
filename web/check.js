@@ -47,7 +47,7 @@ if (feed.includes("wss://") || feed.includes("WebSocket") ||
 if (!feed.includes('request(TICKERS_PATH, { category: "linear" }, config)')) {
   throw new Error("LBank must request all linear tickers in one API call.");
 }
-if (!all.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
+if (!all.includes("Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()])")) {
   throw new Error("LBank and BiQuote must refresh independently.");
 }
 for (const required of [
@@ -314,7 +314,7 @@ if (marketSection.includes('data-market-sort="change4h"') || !marketSection.incl
 if (!marketSection.includes("منبع تغییرات / قیمت") || !marketRenderer.includes('changeSource:"CoinMarketCap"') && !all.includes('changeSource:"CoinMarketCap"')) {
   throw new Error("CoinMarketCap change source must be explicit in market table data.");
 }
-if (!all.includes('const cmcResult=lbankResult.status==="fulfilled"?')) {
+if (!all.includes('const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);')) {
   throw new Error("CoinMarketCap mapping must wait for the refreshed LBank symbol list.");
 }
 console.log("PASS: persistent custom market categories, per-symbol assignment, category filtering, rename/delete, and full market row rendering.");
