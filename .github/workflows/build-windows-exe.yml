@@ -38,6 +38,9 @@ jobs:
       - name: Install desktop build dependencies
         run: npm install --no-audit --no-fund
 
+      - name: Fetch active LBank linear futures symbol list
+        run: node web/update-lbank-symbols.cjs
+
       - name: Validate existing web application
         run: npm run check:web
 
