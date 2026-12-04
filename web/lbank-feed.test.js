@@ -111,16 +111,10 @@ async function main() {
   const symbolList = await feed.getLinearUsdtSymbols({
     fetchImpl: async (url, options) => ({
       ok: true,
-      json: async () => ({ code: 200, data: { list: [
-        { symbol: "GOLDUSDT", status: "online", state: 1, quoteCoin: "USDT" },
-        { symbol: "SILVERUSDT", status: "online", state: 1, quoteCoin: "USDT" },
-        { symbol: "BTCUSDT", status: "online", state: 1, quoteCoin: "USDT" },
-        { symbol: "OFFLINEUSDT", status: "offline", state: 1, quoteCoin: "USDT" },
-        { symbol: "HALTEDUSDT", status: "online", state: 0, quoteCoin: "USDT" },
-        { symbol: "ETHBTC", status: "online", state: 1, quoteCoin: "BTC" }
-      ] } })
+      json: async () => ({ symbols: ["GOLDUSDT", "SILVERUSDT", "BTCUSDT", "ETHBTC", "bad symbol"] })
     })
   });
+  assert.equal(symbolList.length, 3);
   assert.deepEqual(Array.from(symbolList), ["BTCUSDT", "GOLDUSDT", "SILVERUSDT"]);
 
   feed.close();
