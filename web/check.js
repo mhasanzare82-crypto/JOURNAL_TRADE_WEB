@@ -266,6 +266,7 @@ if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark
   throw new Error("LBank source decimal scale must be retained for grouping.");
 }
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");\n
+
 for (const id of ["fontPersianText","fontEnglishText","fontPersianNumbers","fontEnglishNumbers"]) {
   if (settingsMarkup.split('id="' + id + '"').length - 1 !== 1) {
     throw new Error("Global typography selector must exist exactly once: " + id);
