@@ -87,11 +87,10 @@ if (!html.includes('c=closedTradesInRange("accountStats")') ||
   throw new Error('Account statistics and goals must use their own independent date filters.');
 }
 for (const id of ['dailyActual','weeklyActual','monthlyActual','dailyActualPct','weeklyActualPct','monthlyActualPct']) {
-  if (!dashboardMarkup.includes('id="' + id + '" type="text"') ||
-      !dashboardMarkup.includes('id="' + id + '" type="text"') ||
-      !dashboardMarkup.includes('id="' + id + '" type="text"') ||
-      !dashboardMarkup.includes('id="' + id + '" type="text"')) {
-    throw new Error('Goal actuals must be calculated from the selected date range: ' + id);
+  const marker = 'id="' + id + '"';
+  const position = dashboardMarkup.indexOf(marker);
+  if (position < 0 || !dashboardMarkup.slice(position, position + 180).includes('readonly')) {
+    throw new Error('Goal actuals must be calculated and read-only for the selected date range: ' + id);
   }
 }
 if (!html.includes('accountCurrentBalance",initial>0?fmt(initial+allRealized+f)') ||
