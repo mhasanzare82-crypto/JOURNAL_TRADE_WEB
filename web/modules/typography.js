@@ -123,10 +123,22 @@ export function createTypography({ $, S, persist }) {
     if (fragment.childNodes.length) node.parentNode.replaceChild(fragment, node);
   }
 
+  function refreshTextNode(node) {
+    const parent = node && node.parentElement;
+    if (parent && parent.childNodes.length === 1 &&
+        parent.matches(".typography-persian-text,.typography-english-text,.typography-number-run")) {
+      const replacement = document.createTextNode(node.nodeValue || "");
+      parent.replaceWith(replacement);
+      formatTextNode(replacement);
+      return;
+    }
+    formatTextNode(node);
+  }
+
   function scan(root) {
     if (!root) return;
     if (root.nodeType === Node.TEXT_NODE) {
-      formatTextNode(root);
+      refreshTextNode(root);
       return;
     }
     if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
@@ -163,7 +175,7 @@ export function createTypography({ $, S, persist }) {
     if (typeof MutationObserver !== "undefined") {
       observer = new MutationObserver(records => {
         records.forEach(record => {
-          if (record.type === "characterData") scan(record.target);
+          if (record.type === "characterData") refreshTextNode(record.target);
           record.addedNodes && record.addedNodes.forEach(scan);
         });
       });
