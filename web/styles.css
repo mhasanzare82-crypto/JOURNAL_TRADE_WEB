@@ -28,3 +28,5 @@ body{font-family:var(--font-persian-text),Tahoma,sans-serif}
 .typography-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .typography-settings select{min-width:0}
 @media(max-width:520px){.typography-grid{grid-template-columns:1fr}}
+
+.grouped-number-input{direction:ltr;text-align:right;font-family:var(--font-english-numbers),Arial,sans-serif;font-variant-numeric:tabular-nums}
