@@ -116,7 +116,7 @@ if (!html.includes('accountInitialBalance")].onchange') &&
 
 if (!html.includes('.dashboard-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))')) throw new Error('Dashboard must contain three equal desktop panels.');
 if (!html.includes('class="panel reserve-panel"')) throw new Error('Dashboard reserved panel is missing.');
-if (!html.includes('.account-performance-grid{grid-template-columns:1fr}')) throw new Error('Account metrics must stack at full width.');
+if (!html.includes('.account-performance-grid{grid-template-columns:1fr;')) throw new Error('Account metrics must stack at full width.');
 if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
 if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
   throw new Error("Header must show only the manual refresh button, without exchange/source status text.");
