@@ -77,6 +77,7 @@
         markPrice: mark || null,
         bidPrice: bid || null,
         askPrice: ask || null,
+        change24hPct: Number.isFinite(Number(item.p)) ? Number(item.p) * 100 : null,
         fundingRate: item.f ?? item.fundingRate ?? null,
         openInterest: item.oi ?? item.openInterest ?? null
       };

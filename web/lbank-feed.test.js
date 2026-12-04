@@ -28,7 +28,7 @@ async function main() {
   assert.equal(chartRequest.options.headers["ex-timestamp"], "1700000000123000000");
 
   const fullRows = [
-    { s: "GOLDUSDT", t: "1700000000123", c: "2345.6700", m: "2345.50", b: "2345.60", a: "2345.70", f: "0.0001" },
+    { s: "GOLDUSDT", t: "1700000000123", c: "2345.6700", m: "2345.50", b: "2345.60", a: "2345.70", f: "0.0001", p: "0.0125" },
     { s: "SILVERUSDT", t: "1700000000123", c: "31.25", m: "31.20" },
     { s: "BTCUSDT", t: "1700000000123", c: "65000", m: "64990" },
     { s: "ETHBTC", t: "1700000000123", c: "0.05", m: "0.05" },
@@ -53,6 +53,7 @@ async function main() {
   assert.equal(quotes[0].priceKind, "Last Price");
   assert.equal(quotes[0].markPrice, 2345.5);
   assert.equal(quotes[0].fundingRate, "0.0001");
+  assert.equal(quotes[0].change24hPct, 1.25, "LBank ticker 24h ratio must be converted to percentage points");
   assert.equal(feed.getDiagnostics().requestsSent, 1);
   assert.equal(feed.getDiagnostics().responseTickerCount, 5);
   assert.equal(feed.getDiagnostics().acceptedQuoteCount, 3);
