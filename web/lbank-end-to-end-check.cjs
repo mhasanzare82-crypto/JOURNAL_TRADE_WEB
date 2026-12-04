@@ -38,12 +38,14 @@ async function main() {
       window.LBankFeed &&
       typeof S !== "undefined" &&
       !S.busy,
+      null,
       { timeout: 45000 }
     );
     await page.locator('[data-page="marketPrices"]').click();
     await page.locator("#runMarketDiagnostics").click();
     await page.waitForFunction(() =>
       document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست یکپارچه"),
+      null,
       { timeout: 60000 }
     );
     const report = await page.locator("#marketDiagnostics").innerText();
