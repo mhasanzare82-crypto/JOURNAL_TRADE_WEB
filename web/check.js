@@ -39,7 +39,7 @@ if (!html.includes("scheduleRefresh();persist()")) {
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
   "runMarketDiagnostics", "نتیجه تست یکپارچه", "نمایش ردیف GOLDUSDT",
-  "resetDiagnostics", "tickerCounts"
+  "resetDiagnostics", "tickerCounts", "getLinearUsdtSymbols", "chunkPairs", "MAX_PAIRS_PER_TOPIC"
 ]) {
   if (!html.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
