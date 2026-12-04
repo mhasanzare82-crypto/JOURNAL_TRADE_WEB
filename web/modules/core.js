@@ -15,3 +15,9 @@ export function priceShape(value,sourceText){
  const parts=text.split("."),whole=(parts[0]||"0").replace(/^0+(?=\d)/,"")||"0",fraction=parts[1]||"",integerDigits=whole.length,fractionDigits=fraction.length;
  return {integerDigits,fractionDigits,key:"i"+integerDigits+"_d"+fractionDigits};
 }
+export function gross(t,p){return (p-num(t.entryPrice))*num(t.quantity)*dir(t.side)}
+export function fees(t){return num(t.entryFee)+num(t.exitFee)+num(t.fundingFees)}
+export function openNet(t){return gross(t,num(t.currentPrice))-fees(t)}
+export function risk(t,p=num(t.entryPrice)){const x=num(t.stopLossPrice);if(!x||!p)return null;return (t.side==="فروش"?x>p:x<p)?Math.abs(x-p)*num(t.quantity):null}
+export function reward(t,p=num(t.entryPrice)){const x=num(t.takeProfitPrice);if(!x||!p)return null;return (t.side==="فروش"?x<p:x>p)?Math.abs(x-p)*num(t.quantity):null}
+export function ratio(t,p=num(t.entryPrice)){const a=risk(t,p),b=reward(t,p);return a>0&&b!==null?b/a:null}
