@@ -1,5 +1,5 @@
 export function createSettingsBackup(deps) {
- const { $, S, num, esc, now, persist, scheduleRefresh, render, calc, detail, marketPriceGroups } = deps;
+ const { $, S, num, esc, now, persist, scheduleRefresh, render, calc, detail, marketPriceGroups, renderStats } = deps;
  function renderPrecisionSamples(){
  const host=$("precisionSamples");if(!host)return;
  const groups=marketPriceGroups(),rules=S.settings.precisionRules||(S.settings.precisionRules={});
@@ -21,6 +21,8 @@ export function createSettingsBackup(deps) {
  });
 }
  function bindSettingsBackup() {
+  $("accountInitialBalance").value=num(S.settings.accountInitialBalance)>0?String(S.settings.accountInitialBalance):"";
+  $("accountInitialBalance").onchange=e=>{const value=Number(e.target.value);if(!Number.isFinite(value)||value<0){e.target.value=num(S.settings.accountInitialBalance)>0?String(S.settings.accountInitialBalance):"";return}S.settings.accountInitialBalance=value;persist();renderStats()};
   $("export").onclick=()=>{const b=new Blob([JSON.stringify({version:1,trades:S.trades,settings:S.settings,goals:S.goals,exportedAt:now()},null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="journal-trade-backup.json";a.click();URL.revokeObjectURL(u)};
   $("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.trades))throw Error("فایل معتبر نیست");if(!confirm("اطلاعات فعلی با نسخه پشتیبان جایگزین شود؟"))return;S.trades=x.trades;S.settings=Object.assign(S.settings,x.settings||{});S.goals=Object.assign(S.goals,x.goals||{});persist();location.reload()}catch(err){$("backupMsg").textContent="بازیابی ناموفق: "+err.message}};
   $("settingPrecision").value=String(S.settings.precision);
