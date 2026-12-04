@@ -53,7 +53,7 @@ if (!all.includes("Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapC
 for (const required of [
   'const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);',
   'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
-  'percent_change_1h', 'percent_change_24h', 'duplicates.add(symbol)',
+  'percent_change_1h', 'percent_change_24h', 'counts.set(s,(counts.get(s)||0)+1)',
   '300000', 'change1hPct', 'change24hPct',
   'priceKind:"USD Spot Reference"'
 ]) {
