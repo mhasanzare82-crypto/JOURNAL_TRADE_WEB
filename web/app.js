@@ -17,7 +17,8 @@ const ensureMarketCategoryState=()=>normalizeMarketCategoryState(S,norm);
 const {persist,load}=createPersistence({KEY,S,num,now,ensureMarketCategoryState});
 const marketQuotes=createMarketQuotes({S,norm});
 const {quote,fresh,quoteAge}=marketQuotes;
-const marketPrices=createMarketPrices({$,S,num,norm,priceShape,quote,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState});
+
+const marketPrices=createMarketPrices({$,S,num,norm,priceShape,quote,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState,lbankRequest});
 const {renderQuotes,bindMarketCategories,marketPriceGroups}=marketPrices;
 const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
 const {lbankRequest,refresh,scheduleRefresh}=marketFeed;
