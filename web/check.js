@@ -208,7 +208,7 @@ for (const required of [
   'function marketPriceGroups()', 'function priceShape(value,sourceText)',
   'id="precisionSamples"', 'data-precision-key=', 'نمادهای این گروه:',
   'fmtValue=(v,d=S.settings.precision)', 'fmtAssetValue=(v,symbol)',
-  'fmtAssetValue(x.price,x.symbol)', 'fmtAssetValue(t.entryPrice,t.symbol)',
+  'fmtAssetValue(item.price,item.symbol)', 'fmtAssetValue(t.entryPrice,t.symbol)',
   'fmtAssetValue(t.currentPrice,t.symbol)', 'fmtValue(t.quantity)',
   'S.settings.precisionRules[key]=value', 'minimumFractionDigits:digits',
   'priceText', 'S.settings.precision=value;persist();renderPrecisionSamples();render();calc()'
