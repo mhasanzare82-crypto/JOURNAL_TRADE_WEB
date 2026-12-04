@@ -175,3 +175,12 @@ if (html.includes('setInterval(refresh,effectiveRefreshMs())')) {
 }
 console.log("PASS: web app syntax, LBank symbol manifest (" + manifest.symbols.length +
   " symbols), direct all-linear-tickers REST feed, chart, BiQuote, journal, and refresh settings.");
+
+const chartSection = dashboardMarkup.slice(dashboardMarkup.indexOf('id="performanceCalendarGrid"'));
+if (!chartSection.includes('نمودار سود و زیان')) throw new Error('Performance P/L chart section is missing.');
+for (const id of ['performanceChartFrom','performanceChartTo','performanceChartCanvas','performanceChart']) {
+  if (dashboardMarkup.split('id="' + id + '"').length - 1 !== 1) throw new Error('Performance chart element must exist exactly once: ' + id);
+}
+for (const required of ['function performanceTradePercent(t)', 'function renderPerformanceChart()', 'num(t.netRealizedPnl)/margin*100', 'محور افقی: زمان بسته‌شدن معامله', 'محور عمودی: بازده هر معامله نسبت به مارجین', 'id="performanceChart"']) {
+  if (!html.includes(required)) throw new Error('Performance chart calculation or axes are missing: ' + required);
+}
