@@ -124,14 +124,16 @@ const marketPrices=createMarketPrices({$,S,norm,esc,fmtAssetValue,fresh,quoteAge
 const {renderQuotes,bindMarketCategories}=marketPrices;
 const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
 const {getLbank,getBiQuote,refresh,scheduleRefresh,effectiveRefreshMs}=marketFeed;
-const tradeOperations=createTradeOperations({$,S,num,norm,now,dir,quote,fresh,fmtAssetValue,fmtValue,fmt,esc,openNet,gross,fees,risk,reward,ratio,persist,render,show});
+let show;
+const tradeOperations=createTradeOperations({$,S,num,norm,now,dir,quote,fresh,fmtAssetValue,fmtValue,fmt,esc,openNet,gross,fees,risk,reward,ratio,persist,render,show:(...args)=>show(...args)});
 const {values,calc,renderTrades,renderHistory,detail,closeTrade,saveTrade,resetForm}=tradeOperations;
 const tradeAnalytics=createTradeAnalytics({$,S,num,fmt,fmtValue,esc});
 const {report,renderPerformanceCalendar,movePerformanceMonth,performanceTradePercent,renderPerformanceChart}=tradeAnalytics;
 const accountPerformance=createAccountPerformance({$,S,num,fmt,fmtValue,openNet,ratio});
 const {closedTradesInRange,rangeMessage,renderStats,renderGoals,renderGoalRange}=accountPerformance;
 const navigation=createNavigation({$,render,renderTrades,renderHistory,report,renderPrecisionSamples});
-const {show,bindNavigation}=navigation;
+show=navigation.show;
+const {bindNavigation}=navigation;
 
 function quoteAge(q){const stamp=Date.parse(q.receivedAt||q.updatedAt||"");if(!Number.isFinite(stamp))return "نامشخص";const seconds=Math.max(0,Math.floor((Date.now()-stamp)/1000));return seconds===0?"همین الان":seconds.toLocaleString("fa-IR")+" ثانیه پیش"}
 
