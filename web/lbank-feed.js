@@ -106,7 +106,10 @@
       (payload && Array.isArray(payload.symbols) ? payload.symbols : []);
     linearSymbolsCache = Array.from(new Set(symbols.map(item =>
       String(item && (item.symbol || item) || "").trim().toUpperCase()
-    ).filter(symbol => /^[A-Z0-9]+USDT$/.test(symbol)))).sort();
+    ).filter(symbol => /^[A-Z0-9]+USDT$/.test(symbol)))).sort((a, b) => {
+      const priority = symbol => symbol === "GOLDUSDT" ? 0 : symbol === "SILVERUSDT" ? 1 : 2;
+      return priority(a) - priority(b) || a.localeCompare(b);
+    });
     if (!linearSymbolsCache.length) {
       linearSymbolsCache = null;
       throw new Error("فهرست نمادهای فعال USDT فیوچرز خالی است.");
