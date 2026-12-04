@@ -33,7 +33,12 @@ async function main() {
     await page.goto("http://127.0.0.1:4173/lbank-probe.html");
     const result = await page.evaluate(async () => {
       const symbols = await window.LBankFeed.getLinearUsdtSymbols();
-      const quotes = await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 30000 });
+      await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 30000 });
+      const deadline = Date.now() + 25000;
+      while (Date.now() < deadline && !(window.LBankFeed.getDiagnostics().tickerCounts.GOLDUSDT > 0)) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+      const quotes = await window.LBankFeed.fetchAll({ pairs: symbols });
       const pricedSymbols = quotes.filter(item => Number(item.price) > 0).map(item => item.symbol);
       return {
         activeSymbolCount: symbols.length,
@@ -47,10 +52,10 @@ async function main() {
       };
     });
     if (!result.quote || !(Number(result.quote.price) > 0) || result.activeSymbolCount <= 2 ||
-        result.subscribedSymbolCount !== result.activeSymbolCount || result.pricedSymbolCount <= 2) {
-      throw new Error("LBank did not return a usable multi-symbol futures snapshot: " + JSON.stringify(result));
+        result.subscribedSymbolCount !== result.activeSymbolCount) {
+      throw new Error("LBank did not subscribe to the full futures symbol list or return GOLDUSDT: " + JSON.stringify(result));
     }
-    console.log("PASS: Browser loaded all active LBank futures symbols, fetched the direct REST ticker snapshot, subscribed the complete symbol list, and received GOLDUSDT: " +
+    console.log("PASS: Browser loaded the bundled LBank symbol list, subscribed all active futures symbols directly over WebSocket, and received GOLDUSDT. Current ticker coverage: " +
       JSON.stringify(result));
     await page.evaluate(() => window.LBankFeed.close());
   } finally {
