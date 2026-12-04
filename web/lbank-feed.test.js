@@ -27,6 +27,29 @@ async function main() {
   assert.equal(chartRequest.options.method, "POST");
   assert.equal(chartRequest.options.headers["ex-timestamp"], "1700000000123000000");
 
+  let symbolListCalls = 0;
+  const symbols = await feed.fetchLinearUsdtSymbols({
+    now: () => 1700000000123,
+    timeoutMs: 1000,
+    fetchImpl: async (url, options) => {
+      symbolListCalls += 1;
+      assert.equal(url, "https://openapi.lbank.com/api/v3/market/symbols");
+      assert.equal(options.method, "POST");
+      assert.deepEqual(JSON.parse(options.body), { category: "linear" });
+      return { ok: true, json: async () => ({ code: 200, data: { list: [
+        { symbol: "GOLDUSDT", status: "online", category: "linear", quoteCoin: "USDT" },
+        { symbol: "BTCUSDT", status: "online", category: "linear", quoteCoin: "USDT" },
+        { symbol: "ETHUSDT", status: "online", category: "linear", quoteCoin: "USDT" },
+        { symbol: "ETHBTC", status: "online", category: "linear", quoteCoin: "BTC" },
+        { symbol: "OLDUSDT", status: "offline", category: "linear", quoteCoin: "USDT" }
+      ] } }) };
+    }
+  });
+  assert.equal(symbolListCalls, 1, "all linear USDT futures contracts must be listed in one bulk request");
+  assert.deepEqual(Array.from(symbols), ["BTCUSDT", "ETHUSDT", "GOLDUSDT"]);
+  assert.equal(feed.getDiagnostics().symbolListRequestsSent, 1);
+  assert.equal(feed.getDiagnostics().contractCount, 3);
+
   const fullRows = [
     { s: "GOLDUSDT", t: "1700000000123", c: "2345.67", m: "2345.50", b: "2345.60", a: "2345.70", f: "0.0001" },
     { s: "SILVERUSDT", t: "1700000000123", c: "31.25", m: "31.20" },
