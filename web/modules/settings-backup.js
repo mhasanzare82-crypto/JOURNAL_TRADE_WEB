@@ -22,7 +22,7 @@ export function createSettingsBackup(deps) {
 }
  function bindSettingsBackup() {
   $("accountInitialBalance").value=num(S.settings.accountInitialBalance)>0?String(S.settings.accountInitialBalance):"";
-  $("accountInitialBalance").onchange=e=>{const value=Number(e.target.value);if(!Number.isFinite(value)||value<0){e.target.value=num(S.settings.accountInitialBalance)>0?String(S.settings.accountInitialBalance):"";return}S.settings.accountInitialBalance=value;persist();renderStats()};
+  $("accountInitialBalance").onchange=e=>{const value=num(e.target.value);if(!Number.isFinite(value)||value<0){e.target.value=num(S.settings.accountInitialBalance)>0?String(S.settings.accountInitialBalance):"";return}S.settings.accountInitialBalance=value;persist();renderStats()};
   $("export").onclick=()=>{const b=new Blob([JSON.stringify({version:1,trades:S.trades,settings:S.settings,goals:S.goals,exportedAt:now()},null,2)],{type:"application/json"}),u=URL.createObjectURL(b),a=document.createElement("a");a.href=u;a.download="journal-trade-backup.json";a.click();URL.revokeObjectURL(u)};
   $("import").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.trades))throw Error("فایل معتبر نیست");if(!confirm("اطلاعات فعلی با نسخه پشتیبان جایگزین شود؟"))return;S.trades=x.trades;S.settings=Object.assign(S.settings,x.settings||{});S.goals=Object.assign(S.goals,x.goals||{});persist();location.reload()}catch(err){$("backupMsg").textContent="بازیابی ناموفق: "+err.message}};
   if(typography)typography.bind();
@@ -30,7 +30,7 @@ export function createSettingsBackup(deps) {
   renderPrecisionSamples();
   const savedInterval=num(S.settings.interval);
   $("interval").value=Number.isInteger(savedInterval)&&savedInterval>=1&&savedInterval<=3600?String(savedInterval):"";
-  $("interval").onchange=e=>{const raw=e.target.value.trim();if(raw===""){S.settings.interval=null;$("intervalMessage").textContent="مقدار پیش‌فرض ۵ ثانیه فعال شد.";scheduleRefresh();persist();return}const seconds=Number(raw);if(!Number.isInteger(seconds)||seconds<1||seconds>3600){$("intervalMessage").textContent="عدد صحیح بین ۱ تا ۳۶۰۰ وارد کن.";$("interval").value=Number.isInteger(num(S.settings.interval))?String(S.settings.interval):"";return}S.settings.interval=seconds;$("intervalMessage").textContent="قیمت‌ها هر "+seconds+" ثانیه به‌روزرسانی می‌شوند.";scheduleRefresh();persist()};
+  $("interval").onchange=e=>{const raw=e.target.value.trim();if(raw===""){S.settings.interval=null;$("intervalMessage").textContent="مقدار پیش‌فرض ۵ ثانیه فعال شد.";scheduleRefresh();persist();return}const seconds=num(raw);if(!Number.isInteger(seconds)||seconds<1||seconds>3600){$("intervalMessage").textContent="عدد صحیح بین ۱ تا ۳۶۰۰ وارد کن.";$("interval").value=Number.isInteger(num(S.settings.interval))?String(S.settings.interval):"";return}S.settings.interval=seconds;$("intervalMessage").textContent="قیمت‌ها هر "+seconds+" ثانیه به‌روزرسانی می‌شوند.";scheduleRefresh();persist()};
   $("settingPrecision").onchange=e=>{const value=Number(e.target.value);if(!Number.isInteger(value)||value<0||value>10)return;S.settings.precision=value;persist();renderPrecisionSamples();render();calc();if(S.selected&&$("detail").classList.contains("active"))detail(S.selected)};
  }
  return { renderPrecisionSamples, bindSettingsBackup };
