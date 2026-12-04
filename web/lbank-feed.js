@@ -27,7 +27,8 @@
       subscriptionAckCount: 0, subscriptionErrorCount: 0,
       rawMessageCount: 0, rawMessageSamples: [], firstRawMessageAt: null, lastRawMessageAt: null,
       tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
-      lastError: "", lastCloseCode: null, subscribedPairs: []
+      lastError: "", lastCloseCode: null, subscribedPairs: [], expectedPairs: 0,
+      receivedPairs: 0, missingPairs: [], connectionMode: "single-request"
     });
   }
 
@@ -288,6 +289,10 @@
     if (!pairs.length) throw new Error("فهرست نمادهای فعال USDT فیوچرز از LBank خالی است.");
     const cached = Array.from(quotesBySymbol.values())
       .filter(row => pairs.includes(row.symbol));
+    if (connectionPromise) {
+      const pendingRows = await connectionPromise;
+      return pendingRows.filter(row => pairs.includes(row.symbol));
+    }
     if (sockets.size) return cached;
     const rows = await connect(pairs, config);
     const selected = rows.filter(row => pairs.includes(row.symbol));
