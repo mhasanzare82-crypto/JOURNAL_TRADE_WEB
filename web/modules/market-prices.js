@@ -15,6 +15,86 @@ export function createMarketPrices(deps) {
   filter.innerHTML="<option value='all'>همه نمادها</option><option value='uncategorized'>بدون دسته‌بندی</option>"+state.groups.map(group=>"<option value='"+esc(group.id)+"'>"+esc(group.name)+"</option>").join("");
   filter.value=[...filter.options].some(option=>option.value===previous)?previous:"all";
  }
+ let sortState={key:"symbol",direction:"asc"};
+ const changeCache=new Map(),changeQueue=[],queued=new Set();
+ let activeChangeRequests=0,lastChangeRequestAt=0,queueTimer=null;
+ const CHANGE_CACHE_MS=5*60*1000,CHANGE_RETRY_MS=60*1000,MAX_CHANGE_CONCURRENCY=3,MIN_REQUEST_GAP_MS=150;
+ function candleRows(response){
+  const data=response&&response.data;
+  if(Array.isArray(data))return data;
+  if(Array.isArray(data&&data.list))return data.list;
+  if(Array.isArray(response&&response.list))return response.list;
+  return [];
+ }
+ function numeric(value){const n=Number(value);return Number.isFinite(n)?n:null}
+ function scheduleChange(symbol){
+  const key=norm(symbol),cached=changeCache.get(key),time=Date.now();
+  if(!key||!String(symbol).toUpperCase().endsWith("USDT"))return;
+  if(cached&&(cached.loading||time<cached.retryAt||time<cached.expiresAt))return;
+  changeCache.set(key,{...(cached||{}),loading:true,retryAt:0,expiresAt:0});
+  if(!queued.has(key)){queued.add(key);changeQueue.push({key,symbol})}
+  pumpChangeQueue();
+ }
+ function pumpChangeQueue(){
+  if(queueTimer)return;
+  const run=()=>{
+   queueTimer=null;
+   while(activeChangeRequests<MAX_CHANGE_CONCURRENCY&&changeQueue.length){
+    const wait=Math.max(0,MIN_REQUEST_GAP_MS-(Date.now()-lastChangeRequestAt));
+    if(wait){queueTimer=setTimeout(run,wait);return}
+    const task=changeQueue.shift();queued.delete(task.key);
+    activeChangeRequests++;lastChangeRequestAt=Date.now();
+    Promise.resolve(lbankRequest("/api/v3/market/kline",{category:"linear",symbol:task.symbol,interval:"1h",limit:5}))
+     .then(response=>{
+      const candles=candleRows(response).map(row=>({time:numeric(row.timestamp??row.ts??row[0]),open:numeric(row.open??row[1]),close:numeric(row.close??row[4])}))
+       .filter(row=>row.time!==null&&row.open>0&&row.close>0).sort((a,b)=>a.time-b.time);
+      if(candles.length<4)throw new Error("Insufficient hourly candles");
+      changeCache.set(task.key,{loading:false,oneHourReference:candles[candles.length-1].open,fourHourReference:candles[candles.length-4].open,expiresAt:Date.now()+CHANGE_CACHE_MS,retryAt:0});
+     })
+     .catch(()=>{
+      const previous=changeCache.get(task.key)||{};
+      changeCache.set(task.key,{...previous,loading:false,retryAt:Date.now()+CHANGE_RETRY_MS,expiresAt:0});
+     })
+     .finally(()=>{activeChangeRequests--;renderQuotes();pumpChangeQueue()});
+   }
+  };
+  run();
+ }
+ function percentCell(value){
+  const n=numeric(value);
+  if(n===null)return "<span class='muted'>—</span>";
+  const sign=n>0?"+":"",color=n>0?"pos":n<0?"neg":"";
+  return "<span class='num "+color+"'>"+sign+n.toLocaleString("fa-IR",{maximumFractionDigits:2})+"٪</span>";
+ }
+ function valueForSort(item,key){
+  const cached=changeCache.get(norm(item.symbol))||{};
+  if(key==="symbol")return String(item.symbol||"");
+  if(key==="description")return String(item.description||"");
+  if(key==="source")return String(item.source||"");
+  if(key==="price")return numeric(item.price);
+  if(key==="change24h")return String(item.source||"").toLowerCase().includes("lbank")?numeric(item.change24hPct):null;
+  if(key==="change1h")return String(item.source||"").toLowerCase().includes("lbank")&&cached.oneHourReference>0?(numeric(item.price)/cached.oneHourReference-1)*100:null;
+  if(key==="change4h")return String(item.source||"").toLowerCase().includes("lbank")&&cached.fourHourReference>0?(numeric(item.price)/cached.fourHourReference-1)*100:null;
+  return null;
+ }
+ function sortRows(rows){
+  const direction=sortState.direction==="asc"?1:-1;
+  return rows.sort((a,b)=>{
+   const av=valueForSort(a,sortState.key),bv=valueForSort(b,sortState.key);
+   const aMissing=av===null||av===undefined||av==="",bMissing=bv===null||bv===undefined||bv==="";
+   if(aMissing!==bMissing)return aMissing?1:-1;
+   if(aMissing)return String(a.symbol).localeCompare(String(b.symbol))*1;
+   const comparison=typeof av==="number"&&typeof bv==="number"?av-bv:String(av).localeCompare(String(bv),"fa",{numeric:true,sensitivity:"base"});
+   return comparison*direction;
+  });
+ }
+ function renderSortHeaders(){
+  $("quotes").closest("table").querySelectorAll("[data-market-sort]").forEach(button=>{
+   const active=button.dataset.marketSort===sortState.key;
+   button.setAttribute("aria-sort",active?(sortState.direction==="asc"?"ascending":"descending"):"none");
+   button.textContent=button.textContent.replace(/ [↑↓↕]$/,"")+(active?(sortState.direction==="asc"?" ↑":" ↓"):" ↕");
+  });
+ }
  function renderQuotes(){
   const query=norm($("search").value),queryText=String($("search").value||"").trim().toLocaleLowerCase(),state=marketCategoryState(),filter=$("marketCategoryFilter").value;
   const rows=S.quotes.filter(item=>{
@@ -23,15 +103,26 @@ export function createMarketPrices(deps) {
    const matchesCategory=filter==="all"||(filter==="uncategorized"?!categoryId:categoryId===filter);
    return matchesSearch&&matchesCategory;
   });
-  $("quotes").innerHTML=rows.map(item=>"<tr><td><b>"+esc(item.symbol)+"</b></td><td><select class='market-symbol-category' aria-label='دسته‌بندی "+esc(item.symbol)+"' data-market-symbol='"+esc(item.symbol)+"'>"+marketCategoryOptions(item.symbol)+"</select></td><td>"+esc(item.description)+"</td><td>"+esc(item.source)+"</td><td class=num>"+fmtAssetValue(item.price,item.symbol)+"</td><td>"+esc(item.currency)+"</td><td><span class='pill "+(fresh(item)&&item.status==="Live"?"live":"stale")+"'>"+esc(item.status)+"</span></td><td class=small>"+quoteAge(item)+"</td></tr>").join("")||"<tr><td colspan=8 class=empty>موردی پیدا نشد</td></tr>";
+  rows.forEach(item=>{if(String(item.source||"").toLowerCase().includes("lbank"))scheduleChange(item.symbol)});
+  const sortedRows=sortRows(rows);
+  $("quotes").innerHTML=sortedRows.map(item=>{
+   const cached=changeCache.get(norm(item.symbol))||{},isLbank=String(item.source||"").toLowerCase().includes("lbank");
+   const oneHour=isLbank&&cached.oneHourReference>0?(Number(item.price)/cached.oneHourReference-1)*100:null;
+   const fourHour=isLbank&&cached.fourHourReference>0?(Number(item.price)/cached.fourHourReference-1)*100:null;
+   const dayChange=isLbank?numeric(item.change24hPct):null;
+   return "<tr><td><b>"+esc(item.symbol)+"</b></td><td><select class='market-symbol-category' aria-label='دسته‌بندی "+esc(item.symbol)+"' data-market-symbol='"+esc(item.symbol)+"'>"+marketCategoryOptions(item.symbol)+"</select></td><td>"+percentCell(oneHour)+"</td><td>"+percentCell(fourHour)+"</td><td>"+percentCell(dayChange)+"</td><td>"+esc(item.description)+"</td><td>"+esc(item.source)+"</td><td class=num>"+fmtAssetValue(item.price,item.symbol)+"</td><td>"+esc(item.currency)+"</td><td><span class='pill "+(fresh(item)&&item.status==="Live"?"live":"stale")+"'>"+esc(item.status)+"</span></td><td class=small>"+quoteAge(item)+"</td></tr>";
+  }).join("")||"<tr><td colspan=11 class=empty>موردی پیدا نشد</td></tr>";
   $("quotes").querySelectorAll("[data-market-symbol]").forEach(select=>select.onchange=()=>{
    const symbol=norm(select.dataset.marketSymbol),categoryId=select.value;
    if(categoryId)state.assignments[symbol]=categoryId;else delete state.assignments[symbol];
    persist();renderMarketCategoryManager();renderQuotes();
   });
+  renderSortHeaders();
   $("quoteCount").textContent="نمایش "+rows.length.toLocaleString("fa-IR")+" ردیف قیمت · "+new Set(rows.map(item=>norm(item.symbol))).size.toLocaleString("fa-IR")+" نماد یکتا";
  }
+
  function bindMarketCategories(){
+  $("quotes").closest("table").querySelector("thead").addEventListener("click",event=>{const button=event.target.closest("[data-market-sort]");if(!button)return;const key=button.dataset.marketSort;sortState={key,direction:sortState.key===key&&sortState.direction==="asc"?"desc":"asc"};renderQuotes()});
   $("addMarketCategory").onclick=()=>{
    const name=$("newMarketCategoryName").value.trim(),state=marketCategoryState();
    if(!name){$("newMarketCategoryName").focus();return}
