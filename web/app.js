@@ -1,0 +1,47 @@
+import { createLbankChart } from "./modules/lbank-chart.js";
+import { createMarketFeed } from "./modules/market-feed.js";
+import { createTradeOperations } from "./modules/trade-operations.js";
+import { createTradeAnalytics } from "./modules/trade-analytics.js";
+import { createAccountPerformance } from "./modules/account-performance.js";
+import { createNavigation } from "./modules/navigation.js";
+import { createSettingsBackup } from "./modules/settings-backup.js";
+import { createMarketPrices } from "./modules/market-prices.js";
+import { createPersistence } from "./modules/core.js";
+import { createMarketDiagnostics } from "./modules/market-diagnostics.js";
+import { createMarketQuotes } from "./modules/market-quotes.js";
+import { num, fmt, esc, norm, now, dir, priceShape, gross, fees, openNet, risk, reward, ratio, ensureMarketCategoryState as normalizeMarketCategoryState } from "./modules/core.js";
+"use strict";
+const KEY="journalTrade.web.v1",S={trades:[],quotes:[],settings:{precision:2,interval:null,marketCategories:{groups:[],assignments:{}}},goals:{dailyTarget:100,dailyTargetPct:0,dailyActual:0,dailyActualPct:0,weeklyTarget:500,weeklyTargetPct:0,weeklyActual:0,weeklyActualPct:0,monthlyTarget:2000,monthlyTargetPct:0,monthlyActual:0,monthlyActualPct:0},selected:null,timer:null,busy:false,lbankSymbols:[],lbankMeta:new Map(),lbankError:"",lbankLastSuccessAt:0,lbankFailures:0};
+const $=id=>document.getElementById(id),fmtValue=(v,d=S.settings.precision)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:Math.max(0,Math.min(10,Number(d)||0))}):"—",fmtAssetValue=(v,symbol)=>{const q=quote(symbol),shape=priceShape(v,q&&q.priceText),rules=S.settings.precisionRules||{},raw=shape&&rules[shape.key],digits=Number(raw);return Number.isInteger(digits)&&digits>=0&&digits<=10&&Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):fmtValue(v)};
+const ensureMarketCategoryState=()=>normalizeMarketCategoryState(S,norm);
+const {persist,load}=createPersistence({KEY,S,num,now,ensureMarketCategoryState});
+const marketQuotes=createMarketQuotes({S,norm});
+const {quote,fresh,quoteAge}=marketQuotes;
+const marketPrices=createMarketPrices({$,S,num,norm,priceShape,quote,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState});
+const {renderQuotes,bindMarketCategories,marketPriceGroups}=marketPrices;
+const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
+const {lbankRequest,refresh,scheduleRefresh}=marketFeed;
+let show;
+const tradeOperations=createTradeOperations({$,S,num,norm,now,dir,quote,fresh,fmtAssetValue,fmtValue,fmt,esc,openNet,gross,fees,risk,reward,ratio,persist,render,show:(...args)=>show(...args)});
+const {values,calc,renderTrades,renderHistory,detail,saveTrade,resetForm}=tradeOperations;
+const tradeAnalytics=createTradeAnalytics({$,S,num,fmt,fmtValue,esc});
+const {report,renderPerformanceCalendar,movePerformanceMonth,renderPerformanceChart}=tradeAnalytics;
+const accountPerformance=createAccountPerformance({$,S,num,fmt,fmtValue,openNet,ratio});
+const {renderStats,renderGoals,renderGoalRange}=accountPerformance;
+const settingsBackup=createSettingsBackup({$,S,num,esc,now,persist,scheduleRefresh,render,calc,detail,marketPriceGroups,renderStats});
+const {renderPrecisionSamples,bindSettingsBackup}=settingsBackup;
+const marketDiagnostics=createMarketDiagnostics({$,S,norm,renderQuotes,persist,esc});
+const {runMarketDiagnostics}=marketDiagnostics;
+const navigation=createNavigation({$,render,renderTrades,renderHistory,report,renderPrecisionSamples});
+show=navigation.show;
+const {bindNavigation}=navigation;
+
+
+function render(){renderQuotes();renderPrecisionSamples();renderTrades();renderStats();renderGoalRange();report();renderPerformanceCalendar();renderPerformanceChart()}
+
+function bind(){$("performancePrevMonth").onclick=()=>movePerformanceMonth(-1);$("performanceNextMonth").onclick=()=>movePerformanceMonth(1);["performanceChartFrom","performanceChartTo"].forEach(id=>$(id).addEventListener("change",renderPerformanceChart));window.addEventListener("resize",()=>{if($("dashboard").classList.contains("active"))renderPerformanceChart()});bindNavigation();$("refresh").onclick=refresh;$("search").oninput=renderQuotes;bindMarketCategories();$("runMarketDiagnostics").onclick=runMarketDiagnostics;$("new").onclick=()=>{$("tradeForm").classList.remove("hidden");$("tradeList").classList.add("hidden");resetForm()};$("cancel").onclick=()=>{$("tradeForm").classList.add("hidden");$("tradeList").classList.remove("hidden")};["symbol","side","entry","qty","margin","lev","tp","sl","feeIn","feeOut","funding"].forEach(id=>$(id).addEventListener("input",calc));$("usePrice").onclick=()=>{const q=quote($("symbol").value);if(q&&fresh(q)){$("entry").value=q.price;calc()}else $("formMessage").textContent="قیمت زنده تازه در دسترس نیست."};$("calcQty").onclick=()=>{const f=values();if(f.margin>0&&f.lev>0)$("qty").value=f.margin*f.lev;calc()};$("save").onclick=saveTrade;$("back").onclick=()=>show("open");["goals","accountStats"].forEach(prefix=>["From","To"].forEach(suffix=>$(prefix+suffix).addEventListener("change",()=>{if(prefix==="goals")renderGoalRange();else renderStats()})));$("apply").onclick=report;["daily","weekly","monthly"].forEach(k=>["Target","TargetPct"].forEach(s=>$(k+s).oninput=()=>{S.goals[k+s]=num($(k+s).value);persist();renderGoals(k)}));bindSettingsBackup();;}
+
+const lbankChart=createLbankChart({$,norm,esc,fmtValue,lbankRequest});
+
+function init(){load();bind();lbankChart.bind();["daily","weekly","monthly"].forEach(k=>{["Target","Actual"].forEach(s=>$(k+s).value=S.goals[k+s]);renderGoals(k)});$("symbols").innerHTML=[...new Set(S.trades.map(t=>t.symbol))].map(s=>"<option value='"+esc(s)+"'>").join("");render();refresh();scheduleRefresh();setInterval(renderQuotes,1000)}
+init();
