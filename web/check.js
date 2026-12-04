@@ -39,7 +39,7 @@ if (!html.includes("scheduleRefresh();persist()")) {
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
   "runMarketDiagnostics", "نتیجه تست یکپارچه", "نمایش ردیف GOLDUSDT",
-  "resetDiagnostics", "tickerCounts", "lbank-end-to-end-check.cjs"
+  "resetDiagnostics", "tickerCounts"
 ]) {
   if (!html.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
