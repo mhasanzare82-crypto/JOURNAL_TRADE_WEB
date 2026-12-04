@@ -46,7 +46,7 @@ html = html.replace('<script src="./lbank-config.js"></script>', "<script>\n" + 
 html = html.replace('<script src="./lbank-feed.js"></script>', "<script>\n" + feed + "\n</script>");
 html = html.replace('<script type="module" src="./app.js"></script>', "<script>\n" + app + "\n</script>");
 
-if (/type="module"|src="\\.\\/app\\.js"|src="\\.\\/lbank-feed\\.js"|src="\\.\\/lbank-config\\.js"|href="\\.\\/styles\\.css"/i.test(html)) {
+if (/type="module"|src="\.\/app\.js"|src="\.\/lbank-feed\.js"|src="\.\/lbank-config\.js"|href="\.\/styles\.css"/i.test(html)) {
   throw new Error("Standalone output still contains a local module or asset reference.");
 }
 
