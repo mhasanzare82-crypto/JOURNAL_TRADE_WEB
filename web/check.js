@@ -150,7 +150,7 @@ for (const id of ['performancePrevMonth','performanceNextMonth','performanceMont
 for (const required of ['function renderPerformanceCalendar()', 'function movePerformanceMonth(delta)', 'new Date(year,month+1,0).getDate()', 't.status==="بسته"', 't.closedAt', 'performanceCalendarCursor.getMonth()+delta', 'role="grid"']) {
   if (!html.includes(required)) throw new Error('Monthly performance calendar implementation is missing: ' + required);
 }
-if (!html.includes('performanceMonthUsd")].textContent=fmt(total)+" $"') || !html.includes('performanceMonthPct")].textContent')) throw new Error('Monthly calendar must show dollar and percentage performance.');
+if (!html.includes('$("performanceMonthUsd").textContent=fmt(total)+" $"') || !html.includes('$("performanceMonthPct").textContent=pct===null?"—":fmt(pct,2)+"%"')) throw new Error('Monthly calendar must show dollar and percentage performance.');
 if (!html.includes('calendar-day "+sign') || !html.includes('calendar-day .day-pnl')) throw new Error('Calendar days must visually distinguish positive and negative daily performance.');
 if (!html.includes('class="num "+(num(t.netRealizedPnl)>0?"pos":num(t.netRealizedPnl)<0?"neg":"")')) throw new Error('Closed trade P/L values must use signed positive/negative colors.');
 
