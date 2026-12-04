@@ -41,6 +41,8 @@ assert.ok(html.includes("window.journalDesktop.saveJournal"), "Desktop state mus
 assert.ok(html.includes("await window.journalDesktop.loadJournal()"), "Desktop state must load from SQLite.");
 assert.ok(html.includes("await appFetch(\"https://biquote.io/api/active\""), "BiQuote must use the desktop market bridge.");
 assert.ok(html.includes("fetchImpl:appFetch"), "LBank must use the desktop market bridge.");
+assert.ok(html.includes("Content-Security-Policy"), "Renderer must use a restrictive content security policy.");
+assert.ok(html.includes("https://openapi.lbank.com https://biquote.io"), "Renderer network access must be limited to public market APIs.");
 assert.ok(workflow.includes("npm run build:win"));
 assert.ok(workflow.includes("*nsis.exe"));
 assert.ok(workflow.includes("*portable.exe"));
