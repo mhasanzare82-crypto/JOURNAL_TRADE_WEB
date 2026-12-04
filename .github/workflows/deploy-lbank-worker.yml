@@ -23,6 +23,8 @@ jobs:
     needs: test
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout
+        uses: actions/checkout@v4
       - name: Deploy Worker to Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
