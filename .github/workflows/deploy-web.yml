@@ -1,7 +1,7 @@
 name: Build and Deploy Web App - LBank Feed Rebuild
 on:
   pull_request:
-    branches: [ main ]
+    branches: [ main, fix/lbank-one-shot-contracts-8-stage-test ]
     paths:
       - 'web/**'
       - 'worker/**'
