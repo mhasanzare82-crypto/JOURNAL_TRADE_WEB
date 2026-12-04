@@ -21,3 +21,27 @@ export function openNet(t){return gross(t,num(t.currentPrice))-fees(t)}
 export function risk(t,p=num(t.entryPrice)){const x=num(t.stopLossPrice);if(!x||!p)return null;return (t.side==="فروش"?x>p:x<p)?Math.abs(x-p)*num(t.quantity):null}
 export function reward(t,p=num(t.entryPrice)){const x=num(t.takeProfitPrice);if(!x||!p)return null;return (t.side==="فروش"?x<p:x>p)?Math.abs(x-p)*num(t.quantity):null}
 export function ratio(t,p=num(t.entryPrice)){const a=risk(t,p),b=reward(t,p);return a>0&&b!==null?b/a:null}
+export function createPersistence({KEY,S,num,now,ensureMarketCategoryState}) {
+ function persist(){
+  localStorage.setItem(KEY,JSON.stringify({version:1,trades:S.trades,quotes:S.quotes,settings:S.settings,goals:S.goals,updatedAt:now()}));
+ }
+ function load(){
+  try{
+   const x=JSON.parse(localStorage.getItem(KEY)||"{}");
+   if(Array.isArray(x.trades))S.trades=x.trades;
+   if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);
+   S.settings=Object.assign(S.settings,x.settings||{});
+   S.settings.precision=Math.max(0,Math.min(10,Number.isInteger(Number(S.settings.precision))?Number(S.settings.precision):2));
+   if(!S.settings.precisionRules||typeof S.settings.precisionRules!=="object"||Array.isArray(S.settings.precisionRules))S.settings.precisionRules={};
+   Object.keys(S.settings.precisionRules).forEach(key=>{
+    const value=Number(S.settings.precisionRules[key]);
+    if(!Number.isInteger(value)||value<0||value>10)delete S.settings.precisionRules[key];
+    else S.settings.precisionRules[key]=value;
+   });
+   if(S.settings.interval===5)S.settings.interval=null;
+   ensureMarketCategoryState();
+   S.goals=Object.assign(S.goals,x.goals||{});
+  }catch(e){console.warn(e)}
+ }
+ return {persist,load};
+}
