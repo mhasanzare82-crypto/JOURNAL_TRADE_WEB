@@ -47,8 +47,17 @@ if (feed.includes("wss://") || feed.includes("WebSocket") ||
 if (!feed.includes('request(TICKERS_PATH, { category: "linear" }, config)')) {
   throw new Error("LBank must request all linear tickers in one API call.");
 }
-if (!all.includes("Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()])")) {
+if (!all.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
   throw new Error("LBank and BiQuote must refresh independently.");
+}
+for (const required of [
+  'const cmcResult=lbankResult.status==="fulfilled"?',
+  'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
+  'percent_change_1h', 'percent_change_24h', 'duplicates.add(symbol)',
+  '5*60*1000', 'changeSource:"CoinMarketCap"',
+  'replace(/USDT$/,"")'
+]) {
+ if (!all.includes(required)) throw new Error("CoinMarketCap integration is incomplete: " + required);
 }
 if (all.includes("getBybit") || all.includes("bybit.com") || all.includes("Bybit Perpetual")) {
   throw new Error("Bybit integration must not be added.");
