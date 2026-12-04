@@ -54,8 +54,8 @@ for (const required of [
   'const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);',
   'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
   'percent_change_1h', 'percent_change_24h', 'duplicates.add(symbol)',
-  '5*60*1000', 'changeSource:"CoinMarketCap"',
-  'replace(/USDT$/,"")'
+  '300000', 'change1hPct', 'change24hPct',
+  'priceKind:"USD Spot Reference"'
 ]) {
  if (!all.includes(required)) throw new Error("CoinMarketCap integration is incomplete: " + required);
 }
@@ -276,45 +276,19 @@ if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
 
 const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"', html.indexOf('<section id="marketPrices"')));
-for (const required of [
-  'id="newMarketCategoryName"', 'id="newMarketCategoryColor"',
-  'id="addMarketCategory"', 'id="marketCategoryList"',
-  'id="marketCategoryFilter"', 'data-market-symbol=',
-  'export function ensureMarketCategoryState(S,norm)', 'function renderMarketCategoryManager()',
-  'function bindMarketCategories()', 'S.settings.marketCategories',
-  'state.assignments[norm(item.symbol)]', 'persist();renderMarketCategoryManager();renderQuotes()',
-  'fmtAssetValue(item.price,item.symbol)', 'data-market-category-action=',
-  'بدون دسته‌بندی', 'همه نمادها'
-]) {
-  if (!marketSection.includes(required) && !all.includes(required)) {
-    throw new Error("Market symbol categorization feature is missing: " + required);
-  }
+for (const id of ["marketSourceTab-biquote","marketSourceTab-lbank","marketSourceTab-cmc","biquoteQuotesBody","lbankQuotesBody","coinMarketCapQuotesBody"]) {
+ if (!marketSection.includes(id)) throw new Error("Missing independent market source UI: " + id);
 }
 const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
-if (!marketRenderer.includes('function valueForSort(item,key)') || !marketRenderer.includes('change1hPct') || !marketRenderer.includes('change24hPct')) throw new Error('Market sorting must read the available CMC percentage fields.');
-for (const marker of ['data-market-sort="symbol"','data-market-sort="change1h"','data-market-sort="change24h"','data-market-sort="description"','data-market-sort="source"','data-market-sort="price"','change1hPct','change24hPct','CoinMarketCap','/public-api/v3/cryptocurrency/listings/latest','limit=5000','5*60*1000']) {
-  if (!all.includes(marker)) throw new Error("CoinMarketCap percentage/sorting feature is missing: " + marker);
+const marketFeed = moduleFiles.find(file => file.name === "market-feed.js")?.source || "";
+for (const marker of ["lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promise.allSettled","sorts[source.id]","valueForSort(item,key)"]) {
+ if (!(marketRenderer + marketFeed + app).includes(marker)) throw new Error("Independent market source implementation missing: " + marker);
 }
-if (all.includes('data-market-sort="change4h"') || all.includes('fourHourReference') || all.includes('market-sort.*change4h')) {
-  throw new Error("Four-hour market change must remain excluded from the design.");
+if (!marketFeed.includes('source:"CoinMarketCap"') || !marketFeed.includes('price,priceText:String(usd.price)')) {
+ throw new Error("CoinMarketCap must provide its own independent price records.");
 }
-
-if (!marketRenderer.includes('sortedRows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
-  throw new Error("Market category filtering must retain every matching quote row.");
+if (!marketFeed.includes('S.quotes=[...(S.lbankQuotes||[]),...(S.biquoteQuotes||[]),...(S.coinMarketCapQuotes||[])]')) {
+ throw new Error("The trade quote cache must preserve independent records from all sources.");
 }
-if (!/ensureMarketCategoryState\(\);\s*S\.goals=Object\.assign\(S\.goals,x\.goals\|\|\{\}\)/.test(all)) {
-  throw new Error("Market category assignments must be normalized and restored when saved app data loads.");
-}
-if (!all.includes('bindMarketCategories();$("runMarketDiagnostics").onclick=runMarketDiagnostics')) {
-  throw new Error("Market category controls must be initialized.");
-}
-if (marketSection.includes('data-market-sort="change4h"') || !marketSection.includes('data-market-sort="change1h"') || !marketSection.includes('data-market-sort="change24h"')) {
-  throw new Error("Market table must expose only the 1-hour and 24-hour percentage columns.");
-}
-if (!marketSection.includes("منبع تغییرات / قیمت") || !marketRenderer.includes('changeSource:"CoinMarketCap"') && !all.includes('changeSource:"CoinMarketCap"')) {
-  throw new Error("CoinMarketCap change source must be explicit in market table data.");
-}
-if (!all.includes('const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);')) {
-  throw new Error("CoinMarketCap mapping must wait for the refreshed LBank symbol list.");
-}
-console.log("PASS: persistent custom market categories, per-symbol assignment, category filtering, rename/delete, and full market row rendering.");
+if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
+console.log("PASS: independent BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
