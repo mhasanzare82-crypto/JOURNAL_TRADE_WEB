@@ -33,8 +33,9 @@ async function main() {
     const symbol = String(item.symbol).trim().toUpperCase();
     const status = String(item.status || "online").toLowerCase();
     const stateOk = item.state === undefined || Number(item.state) === 1;
+    const categoryOk = !item.category || String(item.category).toLowerCase() === "linear";
     const quoteOk = !item.quoteCoin || String(item.quoteCoin).toUpperCase() === "USDT";
-    return /^[A-Z0-9]+USDT$/.test(symbol) && status === "online" && stateOk && quoteOk;
+    return /^[A-Z0-9]+USDT$/.test(symbol) && categoryOk && status === "online" && stateOk && quoteOk;
   }).map(item => String(item.symbol).trim().toUpperCase()))).sort();
 
   if (symbols.length < 3 || !symbols.includes("GOLDUSDT")) {
@@ -46,13 +47,14 @@ async function main() {
   fs.writeFileSync(output, JSON.stringify({
     source: "LBank V3 /api/v3/market/symbols",
     category: "linear",
+    contractType: "USDT perpetual futures",
     generatedAt: new Date().toISOString(),
     count: symbols.length,
     symbols
   }, null, 2) + "\n");
 
   console.log("PASS: Downloaded " + symbols.length +
-    " active LBank linear USDT futures symbols. Sample: " +
+    " active LBank USDT perpetual symbols (category=linear). Sample: " +
     symbols.slice(0, 15).join(", "));
 }
 
