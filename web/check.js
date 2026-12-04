@@ -39,8 +39,13 @@ if (!html.includes("scheduleRefresh();persist()")) {
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
   "runMarketDiagnostics", "نتیجه تست همه نمادها", "نمایش قیمت LBank در جدول",
-  "resetDiagnostics", "tickerCounts", "getLinearUsdtSymbols", "chunkPairs", "MAX_PAIRS_PER_TOPIC", "loadTickerSnapshot", "/api/v3/market/tickers"
+  "resetDiagnostics", "tickerCounts", "getLinearUsdtSymbols", "chunkPairs", "MAX_PAIRS_PER_TOPIC", "lbank-symbols.json", "MAX_PAIRS_PER_TOPIC"
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
-console.log("PASS: web app syntax, isolated LBank service, chart, BiQuote, journal, and refresh settings.");
+const manifest = JSON.parse(fs.readFileSync("web/lbank-symbols.json", "utf8"));
+if (!Array.isArray(manifest.symbols) || manifest.symbols.length <= 2 || !manifest.symbols.includes("GOLDUSDT")) {
+  throw new Error("Generated LBank active futures symbol manifest is invalid.");
+}
+console.log("PASS: web app syntax, LBank symbol manifest (" + manifest.symbols.length +
+  " symbols), direct WebSocket feed, chart, BiQuote, journal, and refresh settings.");
