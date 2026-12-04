@@ -5,8 +5,8 @@
   const WS_URL = "wss://openapi.lbank.com/wss/openapi/public";
   const DEFAULT_PAIRS = ["GOLDUSDT", "SILVERUSDT"];
   const MAX_PAIRS_PER_TOPIC = 30;
-  // Keep each public WebSocket request bounded. LBank accepts multiple tps entries per request.
-  const TOPICS_PER_SOCKET = 10;
+  // Serialize one topic per request; the public server may discard batched topic arrays.
+  const SUBSCRIPTION_GAP_MS = 100;
   const DEFAULT_TIMEOUT_MS = 15000;
   const quotesBySymbol = new Map();
   let linearSymbolsCache = null;
@@ -142,29 +142,31 @@
     pingTimers.clear();
   }
 
-  function topicBatches(pairs) {
-    const groups = chunkPairs(pairs);
-    const batches = [];
-    for (let i = 0; i < groups.length; i += TOPICS_PER_SOCKET) {
-      batches.push(groups.slice(i, i + TOPICS_PER_SOCKET));
+  let subscriptionTimer = null;
+
+  function clearSubscriptionTimer() {
+    if (subscriptionTimer !== null) {
+      root.clearTimeout(subscriptionTimer);
+      subscriptionTimer = null;
     }
-    return batches;
   }
 
-  function sendSubscription(ws, groups, now, batchIndex) {
-    const topics = groups.map(group => ({
-      t: "tick",
-      ch: "linear",
-      p: { pairs: group }
-    }));
+  function sendSubscription(ws, group, now, index) {
+    const tid = "journal-tick-" + index + "-" + Math.random().toString(36).slice(2, 10);
     ws.send(JSON.stringify({
       op: "sub",
       ts: now(),
-      tid: "journal-tick-batch-" + batchIndex + "-" + Math.random().toString(36).slice(2, 10),
-      tps: topics
+      tid,
+      tps: [{
+        t: "tick",
+        ch: "linear",
+        p: { pairs: group }
+      }]
     }));
     diagnostics.subscriptionMessagesSent += 1;
-    diagnostics.subscriptionTopicsSent = (diagnostics.subscriptionTopicsSent || 0) + topics.length;
+    diagnostics.subscriptionTopicsSent += 1;
+    diagnostics.subscriptionSentAt = now();
+    return tid;
   }
 
   function connect(pairs, options) {
@@ -184,9 +186,10 @@
     connectionPromise = new Promise((resolve, reject) => {
       let settled = false;
       let timeout = null;
-      let openedCount = 0;
-      const batches = topicBatches(pairs);
-      let wsErrorCount = 0;
+      let ws;
+      const groups = chunkPairs(pairs);
+      let nextGroupIndex = 0;
+      let pendingTid = null;
 
       const finish = (error, value) => {
         if (settled) return;
@@ -200,6 +203,23 @@
         }
       };
 
+      const sendNextGroup = () => {
+        if (!ws || ws.readyState !== 1 || nextGroupIndex >= groups.length) return;
+        clearSubscriptionTimer();
+        const index = nextGroupIndex++;
+        try {
+          pendingTid = sendSubscription(ws, groups[index], now, index);
+          subscriptionTimer = root.setTimeout(() => {
+            subscriptionTimer = null;
+            sendNextGroup();
+          }, SUBSCRIPTION_GAP_MS);
+        } catch (error) {
+          finish(new Error("ارسال درخواست اشتراک قیمت به LBank ناموفق بود: " +
+            String(error && error.message || error)));
+          try { ws.close(); } catch (_) {}
+        }
+      };
+
       diagnostics.connectionStartedAt = now();
       diagnostics.subscribedPairs = pairs.slice();
 
@@ -209,99 +229,94 @@
         close();
       }, timeoutMs);
 
-      batches.forEach((groups, batchIndex) => {
-        let ws;
+      try {
+        ws = new WebSocketImpl(WS_URL);
+        socket = ws;
+        sockets.add(ws);
+      } catch (error) {
+        finish(new Error("اتصال WebSocket مستقیم به LBank ایجاد نشد: " +
+          String(error && error.message || error)));
+        return;
+      }
+
+      ws.onopen = () => {
         try {
-          ws = new WebSocketImpl(WS_URL);
-          sockets.add(ws);
+          diagnostics.socketOpenedAt = now();
+          sendNextGroup();
+          const timer = root.setInterval(() => {
+            if (ws.readyState === 1) {
+              try { ws.send(JSON.stringify({ op: "ping", ts: now() })); }
+              catch (error) { diagnostics.lastError = String(error && error.message || error); }
+            }
+          }, 25000);
+          pingTimers.set(ws, timer);
         } catch (error) {
-          wsErrorCount += 1;
-          diagnostics.lastError = String(error && error.message || error);
-          if (wsErrorCount >= batches.length) {
-            finish(new Error("اتصال WebSocket مستقیم به LBank ایجاد نشد: " + diagnostics.lastError));
-          }
+          finish(new Error("ارسال درخواست اشتراک قیمت به LBank ناموفق بود: " +
+            String(error && error.message || error)));
+          try { ws.close(); } catch (_) {}
+        }
+      };
+
+      ws.onmessage = event => {
+        diagnostics.rawMessageCount += 1;
+        diagnostics.firstRawMessageAt = diagnostics.firstRawMessageAt || now();
+        diagnostics.lastRawMessageAt = now();
+        const rawText = typeof event.data === "string" ? event.data : String(event.data);
+        if (diagnostics.rawMessageSamples.length < 20) {
+          diagnostics.rawMessageSamples.push(rawText.slice(0, 1200));
+        }
+        let message;
+        try {
+          message = JSON.parse(rawText);
+        } catch (_) {
           return;
         }
 
-        ws.onopen = () => {
-          try {
-            openedCount += 1;
-            if (openedCount === batches.length) diagnostics.socketOpenedAt = now();
-            sendSubscription(ws, groups, now, batchIndex);
-            diagnostics.subscriptionSentAt = now();
-
-            const timer = root.setInterval(() => {
-              if (ws.readyState === 1) {
-                try { ws.send(JSON.stringify({ op: "ping", ts: now() })); }
-                catch (error) { diagnostics.lastError = String(error && error.message || error); }
-              }
-            }, 25000);
-            pingTimers.set(ws, timer);
-          } catch (error) {
-            wsErrorCount += 1;
-            diagnostics.lastError = "ارسال درخواست اشتراک قیمت به LBank ناموفق بود: " +
-              String(error && error.message || error);
-            if (wsErrorCount >= batches.length) finish(new Error(diagnostics.lastError));
-            try { ws.close(); } catch (_) {}
+        const code = message && message.data && Number(message.data.code);
+        const operation = message && (message.op || (message.data && message.data.op));
+        if (operation === "sub" && Number.isFinite(code)) {
+          if (code === 200) {
+            diagnostics.subscriptionAckCount += 1;
+          } else {
+            diagnostics.subscriptionErrorCount += 1;
+            diagnostics.lastError = "LBank اشتراک قیمت را نپذیرفت: " +
+              String(message.data.message || code);
           }
-        };
-
-        ws.onmessage = event => {
-          diagnostics.rawMessageCount += 1;
-          diagnostics.firstRawMessageAt = diagnostics.firstRawMessageAt || now();
-          diagnostics.lastRawMessageAt = now();
-          const rawText = typeof event.data === "string" ? event.data : String(event.data);
-          if (diagnostics.rawMessageSamples.length < 20) {
-            diagnostics.rawMessageSamples.push(rawText.slice(0, 1200));
+          if (message.tid && message.tid === pendingTid) {
+            clearSubscriptionTimer();
+            sendNextGroup();
           }
-          let message;
-          try {
-            message = JSON.parse(rawText);
-          } catch (_) {
-            return;
-          }
+        }
 
-          const code = message && message.data && Number(message.data.code);
-          const operation = message && (message.op || (message.data && message.data.op));
-          if ((operation === "sub" || (message && message.tps && Number.isFinite(code))) && Number.isFinite(code)) {
-            if (code === 200) {
-              diagnostics.subscriptionAckCount = (diagnostics.subscriptionAckCount || 0) + 1;
-            } else {
-              diagnostics.subscriptionErrorCount = (diagnostics.subscriptionErrorCount || 0) + 1;
-              diagnostics.lastError = "LBank اشتراک قیمت را نپذیرفت: " +
-                String(message.data.message || code);
-            }
-          }
+        const rows = parseTickerMessage(message, now());
+        if (rows.length) {
+          diagnostics.tickerCount += rows.length;
+          rows.forEach(row => {
+            diagnostics.tickerCounts[row.symbol] = (diagnostics.tickerCounts[row.symbol] || 0) + 1;
+          });
+          diagnostics.firstTickerAt = diagnostics.firstTickerAt || now();
+          diagnostics.lastTickerAt = now();
+          rows.forEach(row => quotesBySymbol.set(row.symbol, row));
+          finish(null, Array.from(quotesBySymbol.values()));
+        }
+      };
 
-          const rows = parseTickerMessage(message, now());
-          if (rows.length) {
-            diagnostics.tickerCount += rows.length;
-            rows.forEach(row => {
-              diagnostics.tickerCounts[row.symbol] = (diagnostics.tickerCounts[row.symbol] || 0) + 1;
-            });
-            diagnostics.firstTickerAt = diagnostics.firstTickerAt || now();
-            diagnostics.lastTickerAt = now();
-            rows.forEach(row => quotesBySymbol.set(row.symbol, row));
-            finish(null, Array.from(quotesBySymbol.values()));
-          }
-        };
+      ws.onerror = () => {
+        diagnostics.lastError = "ارتباط WebSocket مستقیم با LBank برقرار نشد.";
+        finish(new Error(diagnostics.lastError));
+      };
 
-        ws.onerror = () => {
-          wsErrorCount += 1;
-          diagnostics.lastError = "ارتباط یکی از WebSocketهای مستقیم با LBank برقرار نشد.";
-          if (wsErrorCount >= batches.length) finish(new Error(diagnostics.lastError));
-        };
-
-        ws.onclose = event => {
-          diagnostics.lastCloseCode = event && event.code ? event.code : null;
-          clearPing(ws);
-          sockets.delete(ws);
-          if (!settled && sockets.size === 0) {
-            finish(new Error("تمام اتصال‌های WebSocket به LBank بسته شدند." +
-              (event && event.code ? " کد: " + event.code : "")));
-          }
-        };
-      });
+      ws.onclose = event => {
+        diagnostics.lastCloseCode = event && event.code ? event.code : null;
+        clearPing(ws);
+        clearSubscriptionTimer();
+        sockets.delete(ws);
+        if (socket === ws) socket = null;
+        if (!settled) {
+          finish(new Error("اتصال WebSocket به LBank بسته شد." +
+            (event && event.code ? " کد: " + event.code : "")));
+        }
+      };
     });
 
     connectionPromise = connectionPromise.finally(() => {
@@ -368,11 +383,13 @@
 
   function close() {
     clearPing();
+    clearSubscriptionTimer();
     connectionPromise = null;
     for (const current of Array.from(sockets)) {
       sockets.delete(current);
       try { current.close(); } catch (_) {}
     }
+    socket = null;
   }
 
   root.LBankFeed = Object.freeze({
