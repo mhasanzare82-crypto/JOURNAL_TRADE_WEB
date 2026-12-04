@@ -246,8 +246,10 @@ export function createLbankHistory({ $ }) {
         const windowEnd = Math.min(progress.endMs, windowStart + (PAGE_LIMIT - 1) * MINUTE_MS);
         const limit = Math.floor((windowEnd - windowStart) / MINUTE_MS) + 1;
         const rows = await requestWindow({ startTime: windowStart, endTime: windowEnd, limit });
+        const countBefore = await getCount();
         await saveRows(rows);
-        progress.downloaded += rows.length;
+        const countAfter = await getCount();
+        progress.downloaded += Math.max(0, countAfter - countBefore);
         progress.nextStartMs = windowEnd + MINUTE_MS;
         progress.lastBatchAt = Date.now();
         writeProgress(progress);
