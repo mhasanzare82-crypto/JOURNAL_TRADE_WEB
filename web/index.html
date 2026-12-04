@@ -110,7 +110,7 @@ async function runMarketDiagnostics(){
    typeof window.LBankFeed.fetchAll==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
    "ماژول LBank بارگذاری شده و توابع دریافت و پردازش در دسترس هستند.");
   const proxyUrl=String(window.JOURNAL_LBANK_PROXY_URL||"").trim();
-  requireStage(/^https:\/\//i.test(proxyUrl)||/^http:\/\/127\.0\.0\.1(?::\\d+)?$/i.test(proxyUrl),
+  requireStage(proxyUrl.startsWith("https://")||proxyUrl==="http://127.0.0.1"||proxyUrl.startsWith("http://127.0.0.1:"),
    proxyUrl?"آدرس امن واسط تنظیم شده است: "+proxyUrl:"آدرس Cloudflare Worker تنظیم نشده است؛ LBANK_PROXY_URL باید HTTPS باشد.");
   window.LBankFeed.resetDiagnostics();
   const contracts=await window.LBankFeed.fetchLinearUsdtSymbols();
