@@ -18,3 +18,5 @@
 .goal-field-progress{height:6px;width:100%;margin-top:3px;overflow:hidden;border-radius:8px;background:#263750;direction:ltr}.goal-field-progress span{display:block;width:0;height:100%;border-radius:8px;background:var(--g);transition:width .25s ease,background-color .25s ease}.goals-panel>h2{margin:0 0 10px}.goal-fields>.field{gap:6px}
 
 .market-sort{padding:2px 3px;background:transparent;color:var(--m);border:0;border-radius:4px;font-size:12px;white-space:nowrap}.market-sort:hover,.market-sort[aria-sort=ascending],.market-sort[aria-sort=descending]{color:var(--t);background:#20385b}.tablewrap table{min-width:980px}
+
+.market-source-tabs{display:flex;gap:8px;overflow:auto;margin:14px 0;padding:7px;background:var(--p2);border:1px solid var(--line);border-radius:10px}.market-source-tabs button{white-space:nowrap;background:transparent;color:var(--m)}.market-source-tabs button.active{background:#20385b;color:#fff}.market-source-tabs .small{margin-inline-start:5px}.market-source-pane h4{margin:8px 0;color:var(--t)}.market-source-pane .tablewrap{margin-top:8px}
