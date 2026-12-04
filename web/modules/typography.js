@@ -27,6 +27,9 @@ export function createTypography({ $, S, persist }) {
       ? S.settings.typography
       : {};
     S.settings.typography = { ...DEFAULTS, ...current };
+    FONT_FIELDS.forEach(([key]) => {
+      S.settings.typography[key] = current[key] === true;
+    });
     return S.settings.typography;
   }
 
