@@ -39,7 +39,7 @@ if (!html.includes("scheduleRefresh();persist()")) {
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
   "runMarketDiagnostics", "نتیجه تست همه نمادها", "نمایش قیمت LBank در جدول",
-  "resetDiagnostics", "tickerCounts", "subscriptionMessagesSent", "getLinearUsdtSymbols", "chunkPairs", "MAX_PAIRS_PER_TOPIC", "lbank-symbols.json"
+  "resetDiagnostics", "tickerCounts", "subscriptionMessagesSent", "subscriptionTopicsSent", "subscriptionAckCount", "TOPICS_PER_SOCKET", "getLinearUsdtSymbols", "chunkPairs", "MAX_PAIRS_PER_TOPIC", "lbank-symbols.json"
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
