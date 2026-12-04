@@ -34,7 +34,7 @@ async function lbankLoadSymbols(){
   lbankSymbols.sort((a,b)=>String(a.symbol).localeCompare(String(b.symbol)));
   lbankSymbolsLoaded=true;
   lbankRenderSymbols();
-  $("lbankChartStatus").textContent=lbankSymbols.length+" نماد فعال از LBank دریافت شد.";
+  $("lbankChartStatus").textContent=fmtValue(lbankSymbols.length,0)+" نماد فعال از LBank دریافت شد.";
  }catch(error){
   lbankSymbolsLoaded=false;
   $("lbankChartStatus").textContent="دریافت نمادها ناموفق بود: "+(error.message||error);
@@ -56,7 +56,7 @@ function lbankDrawCandles(rows){
  const padding={left:12,right:82,top:18,bottom:26},chartWidth=width-padding.left-padding.right,chartHeight=height-padding.top-padding.bottom;
  const min=Math.min(...data.map(item=>item.low)),max=Math.max(...data.map(item=>item.high)),range=max-min||Math.max(Math.abs(max)*.001,1);
  const y=value=>padding.top+(max-value)/range*chartHeight;
- ctx.font="11px Tahoma";ctx.strokeStyle="#263750";ctx.fillStyle="#91a2ba";
+ ctx.font="11px "+(getComputedStyle(document.documentElement).getPropertyValue("--font-english-numbers").trim()||"Arial");ctx.strokeStyle="#263750";ctx.fillStyle="#91a2ba";
  for(let index=0;index<=5;index++){
   const yy=padding.top+chartHeight*index/5,value=max-range*index/5;
   ctx.beginPath();ctx.moveTo(padding.left,yy);ctx.lineTo(width-padding.right,yy);ctx.stroke();
@@ -85,7 +85,7 @@ async function lbankLoadChart(){
   const rows=lbankRows(response);
   if(!rows.length)throw Error("پاسخ API فاقد کندل است");
   lbankDrawCandles(rows);
-  $("lbankChartStatus").textContent=rows.length+" کندل از API رسمی LBank · بازه "+interval+" · "+new Date().toLocaleTimeString("fa-IR");
+  $("lbankChartStatus").textContent=fmtValue(rows.length,0)+" کندل از API رسمی LBank · بازه "+interval+" · "+new Date().toLocaleTimeString("fa-IR");
  }catch(error){
   $("lbankChartStatus").textContent="دریافت نمودار ناموفق بود: "+(error.message||error);
   $("lbankChartCanvas").innerHTML="<div class='empty'>نمودار دریافت نشد. خطای بالا را بررسی کن.</div>";

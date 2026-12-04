@@ -16,3 +16,24 @@
 
 /* Progress indicators for each goal and actual-performance field */
 .goal-field-progress{height:6px;width:100%;margin-top:3px;overflow:hidden;border-radius:8px;background:#263750;direction:ltr}.goal-field-progress span{display:block;width:0;height:100%;border-radius:8px;background:var(--g);transition:width .25s ease,background-color .25s ease}.goals-panel>h2{margin:0 0 10px}.goal-fields>.field{gap:6px}
+
+/* Global typography preferences (font families are selected from device-installed fonts). */
+:root{--font-persian-text:Tahoma;--font-english-text:Arial;--font-persian-numbers:Tahoma;--font-english-numbers:Arial}
+body{font-family:var(--font-persian-text),Tahoma,sans-serif}
+.typography-persian-text{font-family:var(--font-persian-text),Tahoma,sans-serif}
+.typography-english-text{font-family:var(--font-english-text),Arial,sans-serif}
+.typography-persian-numbers{font-family:var(--font-persian-numbers),Tahoma,sans-serif;font-variant-numeric:tabular-nums}
+.typography-english-numbers{font-family:var(--font-english-numbers),Arial,sans-serif;font-variant-numeric:tabular-nums}
+.num,.metric,.precision-sample-values strong{font-variant-numeric:tabular-nums}
+.typography-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.typography-settings select{min-width:0}
+@media(max-width:520px){.typography-grid{grid-template-columns:1fr}}
+
+.grouped-number-input{direction:ltr;text-align:right;font-family:var(--font-english-numbers),Arial,sans-serif;font-variant-numeric:tabular-nums}
+
+.custom-font-field{min-width:0;padding:10px;border:1px solid var(--border,#263750);border-radius:10px}
+.custom-font-field input[type=file]{width:100%;min-width:0;max-width:100%;font-size:12px}
+.custom-font-field .row{align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.custom-font-field small{overflow-wrap:anywhere}
+.custom-font-field .small-btn{padding:5px 8px;font-size:11px}
+.error-text{color:#ff8585!important}

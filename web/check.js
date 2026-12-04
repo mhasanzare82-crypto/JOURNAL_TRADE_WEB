@@ -9,6 +9,7 @@ const moduleFiles = fs.readdirSync("web/modules")
   .map(name => ({ name, source: fs.readFileSync("web/modules/" + name, "utf8") }));
 const app = fs.readFileSync("web/app.js", "utf8");
 const styles = fs.readFileSync("web/styles.css", "utf8");
+const typography = fs.readFileSync("web/modules/typography.js", "utf8");
 if (!html.includes('<script type="module" src="./app.js"></script>')) {
   throw new Error("Expected the ES module application entry point.");
 }
@@ -265,6 +266,56 @@ if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark
   throw new Error("LBank source decimal scale must be retained for grouping.");
 }
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
+
+for (const id of ["fontFilePersianText","fontFileEnglishText","fontFilePersianNumbers","fontFileEnglishNumbers","fontStatusPersianText","fontStatusEnglishText","fontStatusPersianNumbers","fontStatusEnglishNumbers"]) {
+  if (settingsMarkup.split('id="' + id + '"').length - 1 !== 1) {
+    throw new Error("Global typography selector must exist exactly once: " + id);
+  }
+}
+for (const required of [
+  'import { createTypography } from "./modules/typography.js"',
+  'const typography=createTypography({$,S,persist})',
+  'typography.init()',
+  'typography.bind()',
+  'S.settings.typography',
+  'MutationObserver',
+  'typography-persian-numbers',
+  'typography-english-numbers',
+  'typography-persian-text',
+  'typography-english-text',
+  'indexedDB.open(DB_NAME, 1)',
+  'new FontFace(family',
+  'FONT_TYPES',
+  'MAX_FONT_BYTES',
+  'function handleUpload(key, inputId, statusId)',
+  'function restoreFonts()',
+  'function enhanceNumericInput(input)',
+  'input.type = "text"',
+  'grouped-number-input',
+  'function formatNumericInput(input)',
+  'typography.formatNumericInput($("qty"))',
+  'Number(v).toLocaleString("en-US"',
+  '--font-persian-text',
+  '--font-english-text',
+  '--font-persian-numbers',
+  '--font-english-numbers',
+  'فونت نوشته‌های فارسی',
+  'فونت نوشته‌های انگلیسی',
+  'فونت اعداد فارسی',
+  'فونت اعداد انگلیسی',
+  'accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"',
+  'id="clearPersianText"',
+  'id="clearEnglishText"',
+  'id="clearPersianNumbers"',
+  'id="clearEnglishNumbers"'
+]) {
+  if (!all.includes(required)) throw new Error("Global number grouping / typography feature is missing: " + required);
+}
+if (!styles.includes('.typography-persian-numbers') || !styles.includes('.typography-english-numbers')) {
+  throw new Error("Selected numeric font families must be applied through global CSS classes.");
+}
+console.log("PASS: global three-digit number grouping, four independent custom font file uploads, mixed Persian/English text font application, and canvas typography.");
+
 
 const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"', html.indexOf('<section id="marketPrices"')));
 for (const required of [
