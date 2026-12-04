@@ -14,7 +14,7 @@
     connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
     subscriptionMessagesSent: 0, subscriptionTopicsSent: 0,
     subscriptionAckCount: 0, subscriptionErrorCount: 0,
-    rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
+    rawMessageCount: 0, rawMessageSamples: [], firstRawMessageAt: null, lastRawMessageAt: null,
     tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
     lastError: "", lastCloseCode: null, subscribedPairs: []
   };
@@ -27,7 +27,7 @@
       connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
       subscriptionMessagesSent: 0, subscriptionTopicsSent: 0,
       subscriptionAckCount: 0, subscriptionErrorCount: 0,
-      rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
+      rawMessageCount: 0, rawMessageSamples: [], firstRawMessageAt: null, lastRawMessageAt: null,
       tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
       lastError: "", lastCloseCode: null, subscribedPairs: []
     });
@@ -250,16 +250,20 @@
           diagnostics.rawMessageCount += 1;
           diagnostics.firstRawMessageAt = diagnostics.firstRawMessageAt || now();
           diagnostics.lastRawMessageAt = now();
+          const rawText = typeof event.data === "string" ? event.data : String(event.data);
+          if (diagnostics.rawMessageSamples.length < 20) {
+            diagnostics.rawMessageSamples.push(rawText.slice(0, 1200));
+          }
           let message;
           try {
-            message = JSON.parse(typeof event.data === "string" ? event.data : String(event.data));
+            message = JSON.parse(rawText);
           } catch (_) {
             return;
           }
 
           const code = message && message.data && Number(message.data.code);
           const operation = message && (message.op || (message.data && message.data.op));
-          if (operation === "sub" && Number.isFinite(code)) {
+          if ((operation === "sub" || (message && message.tps && Number.isFinite(code))) && Number.isFinite(code)) {
             if (code === 200) {
               diagnostics.subscriptionAckCount = (diagnostics.subscriptionAckCount || 0) + 1;
             } else {
