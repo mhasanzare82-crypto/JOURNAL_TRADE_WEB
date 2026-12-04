@@ -51,5 +51,23 @@ const manifest = JSON.parse(fs.readFileSync("web/lbank-symbols.json", "utf8"));
 if (!Array.isArray(manifest.symbols) || manifest.symbols.length <= 2 || !manifest.symbols.includes("GOLDUSDT")) {
   throw new Error("Generated LBank active futures symbol manifest is invalid.");
 }
+if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
+if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
+  throw new Error("Header must show only the manual refresh button, without exchange/source status text.");
+}
+for (const required of [
+  'class="panel goals-panel"', 'class="goal-list"',
+  'id="dailyTargetPct"', 'id="dailyActualPct"',
+  'id="weeklyTargetPct"', 'id="weeklyActualPct"',
+  'id="monthlyTargetPct"', 'id="monthlyActualPct"',
+  'aria-valuemax="1000"', 'Math.min(1000,p)',
+  'setTimeout(refresh,effectiveRefreshMs())',
+  'scheduleRefresh();\\n }\\n}\\nfunction quoteAge'
+]) {
+  if (!html.includes(required)) throw new Error("Missing dashboard or continuous-refresh implementation: " + required);
+}
+if (html.includes('setInterval(refresh,effectiveRefreshMs())')) {
+  throw new Error("Refresh polling must run sequentially after each response, without overlapping intervals.");
+}
 console.log("PASS: web app syntax, LBank symbol manifest (" + manifest.symbols.length +
   " symbols), direct all-linear-tickers REST feed, chart, BiQuote, journal, and refresh settings.");
