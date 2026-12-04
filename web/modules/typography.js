@@ -72,6 +72,29 @@ export function createTypography({ $, S, persist }) {
     root.style.setProperty("--font-english-numbers", cssFamily(value.englishNumbers));
   }
 
+  function formatNumericInput(input) {
+    if (!input || !input.classList.contains("grouped-number-input")) return;
+    const raw = String(input.value || "").trim().replace(/,/g, "");
+    if (!raw) return;
+    const match = raw.match(/^([+-]?)(\\d*)(?:\\.(\\d*))?$/);
+    if (!match || (!match[2] && match[3] === undefined)) return;
+    const integer = (match[2] || "0").replace(/\\B(?=(\\d{3})+(?!\\d))/g, ",");
+    input.value = match[1] + integer + (match[3] === undefined ? "" : "." + match[3]);
+  }
+
+  function enhanceNumericInput(input) {
+    if (!input || input.dataset.globalNumberGrouping === "true") return;
+    input.dataset.globalNumberGrouping = "true";
+    input.type = "text";
+    input.inputMode = input.inputMode || "decimal";
+    input.classList.add("grouped-number-input");
+    input.addEventListener("focus", () => {
+      input.value = String(input.value || "").replace(/,/g, "");
+    });
+    input.addEventListener("blur", () => formatNumericInput(input));
+    formatNumericInput(input);
+  }
+
   function appendTextRun(fragment, text) {
     if (!text) return;
     let run = "";
@@ -142,6 +165,10 @@ export function createTypography({ $, S, persist }) {
       return;
     }
     if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
+    if (root.nodeType === Node.ELEMENT_NODE) {
+      if (root.matches("input[type='number']")) enhanceNumericInput(root);
+      if (root.querySelectorAll) root.querySelectorAll("input[type='number']").forEach(enhanceNumericInput);
+    }
     if (root.nodeType === Node.ELEMENT_NODE && root.closest &&
         root.closest(".typography-persian-text,.typography-english-text,.typography-number-run")) return;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
@@ -183,5 +210,5 @@ export function createTypography({ $, S, persist }) {
     }
   }
 
-  return { bind, init, apply };
+  return { bind, init, apply, formatNumericInput };
 }
