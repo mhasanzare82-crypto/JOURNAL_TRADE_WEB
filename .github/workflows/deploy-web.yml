@@ -29,6 +29,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Fetch active LBank linear futures symbol list (server-side CI only)
+        run: node web/update-lbank-symbols.cjs
       - name: Validate web application JavaScript
         run: node web/check.js
       - name: Test LBank futures WebSocket ticker parser and REST chart request
