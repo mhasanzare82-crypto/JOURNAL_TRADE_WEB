@@ -140,9 +140,20 @@ if (!html.includes('accountInitialBalance")].onchange') &&
 }
 
 if (!html.includes('.dashboard-layout .metric,.dashboard-layout .goal-progress-value,.dashboard-layout .goal-fields input,.dashboard-layout .account-performance-grid input{font-weight:700}')) throw new Error('Dashboard numeric values and goal inputs must be bold.');
-if (!html.includes('.dashboard-layout .muted,.dashboard-layout .pos,.dashboard-layout .neg,.dashboard-layout .metric.pos,.dashboard-layout .metric.neg{color:#fff!important}')) throw new Error('Dashboard text must use pure white regardless of metric status.');
+if (!html.includes('.dashboard-layout .muted{color:#fff!important}.dashboard-layout .pos{color:var(--g)!important}.dashboard-layout .neg{color:var(--r)!important}')) throw new Error('Dashboard must preserve green positive and red negative values while keeping muted labels white.');
 if (!html.includes('.dashboard-layout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))')) throw new Error('Dashboard must contain three equal desktop panels.');
 if (!html.includes('class="panel reserve-panel"')) throw new Error('Dashboard reserved panel is missing.');
+if (!dashboardMarkup.includes('<h2>عملکرد</h2>') || dashboardMarkup.includes('<h2>رزرو</h2>')) throw new Error('Reserve panel must be replaced with the performance calendar.');
+for (const id of ['performancePrevMonth','performanceNextMonth','performanceMonthTitle','performanceMonthUsd','performanceMonthPct','performanceCalendarGrid']) {
+  if (dashboardMarkup.split('id="' + id + '"').length - 1 !== 1) throw new Error('Monthly performance calendar element must exist exactly once: ' + id);
+}
+for (const required of ['function renderPerformanceCalendar()', 'function movePerformanceMonth(delta)', 'new Date(year,month+1,0).getDate()', 't.status==="بسته"', 't.closedAt', 'performanceCalendarCursor.getMonth()+delta', 'role="grid"']) {
+  if (!html.includes(required)) throw new Error('Monthly performance calendar implementation is missing: ' + required);
+}
+if (!html.includes('performanceMonthUsd")].textContent=fmt(total)+" $"') || !html.includes('performanceMonthPct")].textContent')) throw new Error('Monthly calendar must show dollar and percentage performance.');
+if (!html.includes('calendar-day "+sign') || !html.includes('calendar-day .day-pnl')) throw new Error('Calendar days must visually distinguish positive and negative daily performance.');
+if (!html.includes('class="num "+(num(t.netRealizedPnl)>0?"pos":num(t.netRealizedPnl)<0?"neg":"")')) throw new Error('Closed trade P/L values must use signed positive/negative colors.');
+
 if (!html.includes('.account-performance-grid{grid-template-columns:1fr;')) throw new Error('Account metrics must stack at full width.');
 if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
 if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
