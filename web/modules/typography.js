@@ -76,7 +76,7 @@ export function createTypography({ $, S, persist }) {
     if (!input || !input.classList.contains("grouped-number-input")) return;
     const raw = String(input.value || "").trim().replace(/,/g, "");
     if (!raw) return;
-    const match = raw.match(/^([+-]?)(\d*)(?:\\.(\d*))?$/);
+    const match = raw.match(/^([+-]?)(\d*)(?:\.(\d*))?$/);
     if (!match || (!match[2] && match[3] === undefined)) return;
     const integer = (match[2] || "0").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
     input.value = match[1] + integer + (match[3] === undefined ? "" : "." + match[3]);
