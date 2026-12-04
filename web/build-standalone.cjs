@@ -6,6 +6,7 @@ const rootDir = path.resolve(webDir, "..");
 const htmlPath = path.join(webDir, "index.html");
 const cssPath = path.join(webDir, "styles.css");
 const feedPath = path.join(webDir, "lbank-feed.js");
+const configPath = path.join(webDir, "lbank-config.js");
 const bundlePath = path.join(webDir, ".standalone-app.js");
 const outputDir = path.join(rootDir, "dist");
 const outputPath = path.join(outputDir, "Journal-Trade-Standalone.html");
@@ -24,10 +25,14 @@ function inlineSafe(source, label) {
 let html = read(htmlPath);
 const css = read(cssPath);
 const feed = inlineSafe(read(feedPath), "lbank-feed.js");
+const config = inlineSafe(read(configPath), "lbank-config.js");
 const app = inlineSafe(read(bundlePath), "bundled app.js");
 
 if (!html.includes('<link rel="stylesheet" href="./styles.css">')) {
   throw new Error("Could not locate the expected stylesheet link in web/index.html.");
+}
+if (!html.includes('<script src="./lbank-config.js"></script>')) {
+  throw new Error("Could not locate the expected LBank proxy configuration script in web/index.html.");
 }
 if (!html.includes('<script src="./lbank-feed.js"></script>')) {
   throw new Error("Could not locate the expected LBank feed script in web/index.html.");
