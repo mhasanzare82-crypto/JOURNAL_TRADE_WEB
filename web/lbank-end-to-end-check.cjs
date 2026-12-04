@@ -44,15 +44,15 @@ async function main() {
     await page.locator('[data-page="marketPrices"]').click();
     await page.locator("#runMarketDiagnostics").click();
     await page.waitForFunction(() =>
-      document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست یکپارچه"),
+      document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست همه نمادهای LBank"),
       null,
       { timeout: 60000 }
     );
     const report = await page.locator("#marketDiagnostics").innerText();
     console.log("INTEGRATED LBank APP DIAGNOSTIC REPORT:\n" + report);
     const passedStages = (report.match(/✓/g) || []).length;
-    if (!report.includes("9/9 مرحله موفق") || passedStages < 9 || report.includes("✕")) {
-      throw new Error("The integrated LBank app diagnostic did not pass all nine stages.");
+    if (!report.includes("10/10 مرحله موفق") || passedStages < 10 || report.includes("✕")) {
+      throw new Error("The integrated LBank app diagnostic did not pass all ten stages.");
     }
     console.log("PASS: Real LBank GOLDUSDT data passed connection, subscription, raw-message, parsing, repeated-tick, app-state, and exact-source DOM rendering checks.");
   } finally {
