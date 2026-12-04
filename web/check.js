@@ -186,7 +186,9 @@ for (const required of [
   'id="dailyDollarGoalBar"', 'id="dailyPercentGoalBar"', 'id="dailyDollarActualBar"', 'id="dailyPercentActualBar"',
   'id="weeklyDollarGoalBar"', 'id="weeklyPercentGoalBar"', 'id="weeklyDollarActualBar"', 'id="weeklyPercentActualBar"',
   'id="monthlyDollarGoalBar"', 'id="monthlyPercentGoalBar"', 'id="monthlyDollarActualBar"', 'id="monthlyPercentActualBar"',
-  'class="goal-field-progress"', 'role="progressbar"', 'function setGoalProgress(id,actual,target)', 'setGoalProgress(k+"DollarGoalBar"', 'setGoalProgress(k+"PercentActualBar"',
+  'class="goal-field-progress"', 'role="progressbar"', 'function setGoalProgress(id,actual,target)',
+  '.goal-fields{grid-template-columns:minmax(0,1fr)!important;gap:12px!important}',
+  '.goal-field-progress::after', 'fill.style.left=(actual<0?50-pct/2:50)+"%"', 'fill.style.width=(pct/2)+"%"', 'setGoalProgress(k+"DollarGoalBar"', 'setGoalProgress(k+"PercentActualBar"',
   'setTimeout(refresh,effectiveRefreshMs())',
   "scheduleRefresh();", "S.busy=false;"
 ]) {
