@@ -123,15 +123,15 @@ async function runMarketDiagnostics(){
    "تیکر GOLDUSDT از پیام واقعی WebSocket استخراج شد؛ نمادهای دریافتی: "+quotes.map(item=>item.symbol).join("، "));
   requireStage(Number.isFinite(Number(gold.price))&&Number(gold.price)>0,
    "قیمت استخراج‌شده: "+String(gold.price));
-  const firstTickerAt=diagnostics.lastTickerAt;
+  const firstGoldCount=diagnostics.tickerCounts.GOLDUSDT||0;
   const deadline=Date.now()+18000;
   while(Date.now()<deadline){
    await sleep(250);
    diagnostics=window.LBankFeed.getDiagnostics();
-   if(diagnostics.tickerCount>=2&&diagnostics.lastTickerAt!==firstTickerAt)break;
+   if((diagnostics.tickerCounts.GOLDUSDT||0)>firstGoldCount)break;
   }
-  requireStage(diagnostics.tickerCount>=2&&diagnostics.lastTickerAt!==firstTickerAt,
-   "تعداد تیکرهای معتبر: "+diagnostics.tickerCount+"؛ آخرین دریافت: "+(diagnostics.lastTickerAt?new Date(diagnostics.lastTickerAt).toLocaleTimeString("fa-IR"):"ثبت نشده"));
+  requireStage((diagnostics.tickerCounts.GOLDUSDT||0)>firstGoldCount,
+   "تعداد تیکرهای معتبر GOLDUSDT: "+(diagnostics.tickerCounts.GOLDUSDT||0)+"؛ آخرین دریافت: "+(diagnostics.lastTickerAt?new Date(diagnostics.lastTickerAt).toLocaleTimeString("fa-IR"):"ثبت نشده"));
   const latestQuotes=await window.LBankFeed.fetchAll({pairs:["GOLDUSDT"]});
   gold=latestQuotes.find(item=>item.symbol==="GOLDUSDT");
   const cache=new Map(S.quotes.map(item=>[item.source+"|"+norm(item.symbol),item]));
@@ -149,7 +149,7 @@ async function runMarketDiagnostics(){
   renderQuotes();
   const row=Array.from($("quotes").querySelectorAll("tr")).find(item=>
    item.cells.length>=7&&item.cells[0].textContent.trim().toUpperCase()==="GOLDUSDT"&&
-   item.cells[2].textContent.trim()==="LBank Perpetual"&&Number(item.cells[3].textContent.replace(/[^0-9.]/g,""))>0);
+   item.cells[2].textContent.trim()==="LBank Perpetual"&&item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
   $("search").value=oldSearch;
   renderQuotes();
   requireStage(!!row,
