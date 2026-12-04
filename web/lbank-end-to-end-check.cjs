@@ -45,7 +45,7 @@ async function main() {
     const report = await page.locator("#marketDiagnostics").innerText();
     console.log("INTEGRATED LBank APP DIAGNOSTIC REPORT:\n" + report);
     const passedStages = (report.match(/✓/g) || []).length;
-    if (!report.includes("7/7 مرحله موفق") || passedStages < 7 || report.includes("✕")) {
+    if (!report.includes("8/8 مرحله موفق") || passedStages < 8 || report.includes("✕")) {
       throw new Error("The integrated LBank app diagnostic did not pass all seven stages.");
     }
     console.log("PASS: real LBank all-linear-tickers data passed API, parsing, GOLDUSDT, multi-symbol, app-state, and DOM rendering checks.");
