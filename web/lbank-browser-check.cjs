@@ -50,7 +50,7 @@ async function main() {
       return {
         activeSymbolCount: symbols.length,
         subscribedSymbolCount: diagnostics.subscribedPairs.length,
-        subscriptionSocketCount: diagnostics.subscriptionMessagesSent,
+        subscriptionRequestCount: diagnostics.subscriptionMessagesSent,
         subscriptionTopicCount: diagnostics.subscriptionTopicsSent,
         subscriptionAckCount: diagnostics.subscriptionAckCount,
         subscriptionErrorCount: diagnostics.subscriptionErrorCount,
