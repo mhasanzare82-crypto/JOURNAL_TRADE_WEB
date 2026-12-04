@@ -121,7 +121,7 @@ const marketPrices=createMarketPrices({$,S,norm,esc,fmtAssetValue,fresh,quoteAge
 const {renderQuotes,bindMarketCategories}=marketPrices;
 const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
 const {getLbank,getBiQuote,refresh,scheduleRefresh,effectiveRefreshMs}=marketFeed;
-const tradeOperations=createTradeOperations({$,S,num,dir,quote,fresh,fmtAssetValue,fmtValue,fmt,esc,openNet,gross,fees,risk,reward,ratio,persist,render,show});
+const tradeOperations=createTradeOperations({$,S,num,norm,now,dir,quote,fresh,fmtAssetValue,fmtValue,fmt,esc,openNet,gross,fees,risk,reward,ratio,persist,render,show});
 const {values,calc,renderTrades,renderHistory,detail,closeTrade,saveTrade,resetForm}=tradeOperations;
 
 function quoteAge(q){const stamp=Date.parse(q.receivedAt||q.updatedAt||"");if(!Number.isFinite(stamp))return "نامشخص";const seconds=Math.max(0,Math.floor((Date.now()-stamp)/1000));return seconds===0?"همین الان":seconds.toLocaleString("fa-IR")+" ثانیه پیش"}
