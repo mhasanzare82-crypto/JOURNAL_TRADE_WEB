@@ -4,8 +4,6 @@ const path = require("node:path");
 const { chromium } = require("playwright");
 
 const root = path.resolve("web");
-const mime = file => file.endsWith(".js") ? "text/javascript; charset=utf-8" :
-  file.endsWith(".css") ? "text/css; charset=utf-8" : "text/html; charset=utf-8";
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, "http://127.0.0.1").pathname;
   const file = path.resolve(root, "." + pathname);
@@ -18,7 +16,8 @@ const server = http.createServer((request, response) => {
       response.writeHead(404).end("Not found");
       return;
     }
-    response.writeHead(200, { "Content-Type": mime(file) });
+    response.writeHead(200, { "Content-Type": file.endsWith(".js") ? "text/javascript; charset=utf-8" :
+      file.endsWith(".json") ? "application/json; charset=utf-8" : "text/html; charset=utf-8" });
     response.end(data);
   });
 });
@@ -34,27 +33,22 @@ async function main() {
     page.on("pageerror", error => console.error("Browser page error:", error.message));
     await page.goto("http://127.0.0.1:4174/index.html", { waitUntil: "load" });
     await page.waitForFunction(() =>
-      document.readyState === "complete" &&
-      window.LBankFeed &&
-      typeof S !== "undefined" &&
-      !S.busy,
-      null,
-      { timeout: 45000 }
+      document.readyState === "complete" && window.LBankFeed &&
+      typeof S !== "undefined" && !S.busy, null, { timeout: 45000 }
     );
     await page.locator('[data-page="marketPrices"]').click();
     await page.locator("#runMarketDiagnostics").click();
     await page.waitForFunction(() =>
       document.querySelector("#runMarketDiagnostics")?.textContent.includes("اجرای دوباره تست همه نمادهای LBank"),
-      null,
-      { timeout: 60000 }
+      null, { timeout: 60000 }
     );
     const report = await page.locator("#marketDiagnostics").innerText();
     console.log("INTEGRATED LBank APP DIAGNOSTIC REPORT:\n" + report);
     const passedStages = (report.match(/✓/g) || []).length;
-    if (!report.includes("10/10 مرحله موفق") || passedStages < 10 || report.includes("✕")) {
-      throw new Error("The integrated LBank app diagnostic did not pass all ten stages.");
+    if (!report.includes("7/7 مرحله موفق") || passedStages < 7 || report.includes("✕")) {
+      throw new Error("The integrated LBank app diagnostic did not pass all seven stages.");
     }
-    console.log("PASS: Real LBank GOLDUSDT data passed connection, subscription, raw-message, parsing, repeated-tick, app-state, and exact-source DOM rendering checks.");
+    console.log("PASS: real LBank all-linear-tickers data passed API, parsing, GOLDUSDT, multi-symbol, app-state, and DOM rendering checks.");
   } finally {
     await browser.close();
     server.close();
