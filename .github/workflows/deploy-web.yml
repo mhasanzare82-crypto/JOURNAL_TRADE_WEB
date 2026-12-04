@@ -39,8 +39,8 @@ jobs:
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
+          node --check web/.standalone-app.js
           node web/build-standalone.cjs
-          node --check <(sed -n '/<script>/,/<\\/script>/p' dist/Journal-Trade-Standalone.html | sed '1d;$d')
       - name: Verify static entry point and standalone output
         run: |
           test -s web/index.html
@@ -63,6 +63,7 @@ jobs:
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
+          node --check web/.standalone-app.js
           node web/build-standalone.cjs
       - name: Verify preview outputs
         run: |
