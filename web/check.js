@@ -192,6 +192,16 @@ const tradingCabinPages = [...html.matchAll(/<section id="tradingCabin" class="p
 if (tradingCabinPages.length !== 1 || !tradingCabinPages[0][1].includes("<h2>کابین معاملات</h2>")) throw new Error("Trading cabin must have one empty placeholder page with its title.");
 if (/<(?:input|button|select|textarea)\b/.test(tradingCabinPages[0][1])) throw new Error("Trading cabin placeholder must not include controls yet.");
 if (!html.includes('function show(page){document.querySelectorAll(".page")')) throw new Error("Generic page navigation must support the trading cabin tab.");
+const mainNav = html.match(/<nav class="nav" id="nav">([\\s\\S]*?)<\\/nav>/);
+if (!mainNav) throw new Error("Main navigation is missing.");
+if (mainNav[1].includes('data-page="realTrade"') || html.includes('id="realTrade"')) {
+  throw new Error("The Real Trade tab and its page must be completely removed.");
+}
+const cabinPosition = mainNav[1].indexOf('data-page="tradingCabin"');
+const settingsPosition = mainNav[1].indexOf('data-page="settings"');
+if (cabinPosition < 0 || settingsPosition < 0 || cabinPosition > settingsPosition) {
+  throw new Error("Trading Cabin must appear immediately before Settings and Backup.");
+}
 console.log("PASS: empty Trading Cabin tab and page navigation.");
 
 
