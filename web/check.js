@@ -205,12 +205,19 @@ if (settingsStart < 0 || settingsPanel < 0 || supportPanel <= settingsPanel) {
 for (const required of [
   'class="grid settings-stack"', 'id="settingPrecision"',
   'value="10">۱۰ رقم اعشار', 'function renderPrecisionSamples()',
-  'id="sampleGold"', 'id="sampleBitcoin"', 'id="sampleForex"', 'id="sampleQuantity"',
-  'fmtValue=(v,d=S.settings.precision)', 'fmtValue(x.price)',
-  'fmtValue(t.entryPrice)', 'fmtValue(t.quantity)',
-  'S.settings.precision=value;persist();renderPrecisionSamples();render();calc()'
+  'function marketPriceGroups()', 'function priceShape(value,sourceText)',
+  'id="precisionSamples"', 'data-precision-key=', 'نمادهای این گروه:',
+  'fmtValue=(v,d=S.settings.precision)', 'fmtAssetValue=(v,symbol)',
+  'fmtAssetValue(x.price,x.symbol)', 'fmtAssetValue(t.entryPrice,t.symbol)',
+  'fmtAssetValue(t.currentPrice,t.symbol)', 'fmtValue(t.quantity)',
+  'S.settings.precisionRules[key]=value', 'minimumFractionDigits:digits',
+  'priceText', 'S.settings.precision=value;persist();renderPrecisionSamples();render();calc()'
 ]) {
-  if (!html.includes(required)) throw new Error("Global numeric precision feature is missing: " + required);
+  if (!html.includes(required)) throw new Error("Dynamic market price precision feature is missing: " + required);
+}
+if (html.includes('id="sampleGold"') || html.includes('id="sampleBitcoin"') ||
+    html.includes('id="sampleForex"') || html.includes('id="sampleQuantity"')) {
+  throw new Error("Static hard-coded asset samples must be replaced by all-market price groups.");
 }
 if (html.includes('id="precision"') || html.includes('fmt(p,num($("precision").value))')) {
   throw new Error("Per-trade precision selector must not override the global display precision.");
@@ -218,4 +225,11 @@ if (html.includes('id="precision"') || html.includes('fmt(p,num($("precision").v
 if (!html.includes('fmt(f)+" $"') || !html.includes('fmt(p,2)+"٪"')) {
   throw new Error("Dollar and percentage values must remain outside the global precision setting.");
 }
-console.log("PASS: global precision setting, asset previews, dollar/percentage exclusions, and support panel ordering.");
+if (!html.includes('width:min(100%,520px)') || !html.includes('نمونه قیمت واقعی') ||
+    !html.includes('نمایش با دقت انتخابی')) {
+  throw new Error("Compact settings width and real-price preview are required.");
+}
+if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark ? markRaw : price)')) {
+  throw new Error("LBank source decimal scale must be retained for grouping.");
+}
+console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");

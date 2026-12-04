@@ -52,11 +52,13 @@
       const symbol = String(item.s || item.symbol || "").trim().toUpperCase();
       if (!/^[A-Z0-9]+USDT$/.test(symbol) || (allowed && !allowed.has(symbol))) return null;
 
-      const last = validPrice(item.c ?? item.lastPrice ?? item.last_price);
-      const mark = validPrice(item.m ?? item.markPrice ?? item.mark_price);
-      const bid = validPrice(item.b ?? item.bid1Price);
-      const ask = validPrice(item.a ?? item.ask1Price);
+      const lastRaw = item.c ?? item.lastPrice ?? item.last_price;
+      const markRaw = item.m ?? item.markPrice ?? item.mark_price;
+      const bidRaw = item.b ?? item.bid1Price;
+      const askRaw = item.a ?? item.ask1Price;
+      const last = validPrice(lastRaw),mark = validPrice(markRaw),bid = validPrice(bidRaw),ask = validPrice(askRaw);
       const price = last || mark || (bid > 0 && ask > 0 ? (bid + ask) / 2 : 0);
+      const priceText = String(last ? lastRaw : mark ? markRaw : price);
       if (!price) return null;
 
       const timestamp = Number(item.t || item.ts) || receivedAtMs;
@@ -66,6 +68,7 @@
         description: symbol + " · LBank Perpetual",
         source: "LBank Perpetual",
         price,
+        priceText,
         priceKind: last ? "Last Price" : mark ? "Mark Price" : "Bid/Ask Mid",
         currency: "USDT",
         updatedAt,
