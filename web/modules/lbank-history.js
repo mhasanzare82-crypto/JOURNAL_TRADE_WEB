@@ -303,7 +303,7 @@ export function createLbankHistory({ $ }) {
     anchor.href = url;
     anchor.download = "LBank_GOLDUSDT_1m_history.csv";
     anchor.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   async function init() {
@@ -317,7 +317,9 @@ export function createLbankHistory({ $ }) {
     if (el("lbankHistoryEnd") && !el("lbankHistoryEnd").value) el("lbankHistoryEnd").value = end;
     try {
       await ensureDb();
-      if (globalThis.navigator?.storage?.persist) await globalThis.navigator.storage.persist();
+      if (globalThis.navigator?.storage?.persist) {
+        try { await globalThis.navigator.storage.persist(); } catch {}
+      }
       await refreshSummary();
     }
     catch (error) { setText("lbankHistoryStatus", error.message); }
