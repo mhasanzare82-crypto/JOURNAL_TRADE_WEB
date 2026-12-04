@@ -120,11 +120,21 @@ async function runMarketDiagnostics(){
    diagnostics.lastError||"اتصال WebSocket برقرار شد: "+window.LBankFeed.websocketUrl);
   const expectedTopics=Math.ceil(symbols.length/30);
   requireStage(diagnostics.subscriptionSentAt&&diagnostics.subscribedPairs.length===symbols.length&&
-   diagnostics.subscriptionMessagesSent===expectedTopics&&expectedTopics>0,
-   "تعداد نمادهای ارسالی: "+diagnostics.subscribedPairs.length+"؛ پیام‌های اشتراک ارسال‌شده: "+
-   diagnostics.subscriptionMessagesSent+"؛ گروه‌های موردنیاز: "+expectedTopics+"؛ حداکثر ۳۰ نماد در هر گروه.");
+   diagnostics.subscriptionTopicsSent===expectedTopics&&diagnostics.subscriptionMessagesSent>0&&expectedTopics>0,
+   "تعداد نمادهای درخواستی: "+diagnostics.subscribedPairs.length+"؛ موضوع‌های اشتراک: "+
+   diagnostics.subscriptionTopicsSent+" از "+expectedTopics+"؛ اتصال‌های WebSocket: "+
+   diagnostics.subscriptionMessagesSent+"؛ هر موضوع حداکثر ۳۰ نماد دارد.");
   requireStage(diagnostics.rawMessageCount>0,
    "تعداد پیام‌های خام دریافت‌شده: "+diagnostics.rawMessageCount);
+  let ackDeadline=Date.now()+15000;
+  while(Date.now()<ackDeadline){
+   diagnostics=window.LBankFeed.getDiagnostics();
+   if(diagnostics.subscriptionAckCount>=expectedTopics||diagnostics.subscriptionErrorCount>0)break;
+   await sleep(250);
+  }
+  requireStage(diagnostics.subscriptionAckCount>=expectedTopics&&diagnostics.subscriptionErrorCount===0,
+   "تأییدهای اشتراک دریافت‌شده: "+diagnostics.subscriptionAckCount+" از "+expectedTopics+
+   "؛ خطاهای اشتراک: "+diagnostics.subscriptionErrorCount+"؛ آخرین خطا: "+(diagnostics.lastError||"بدون خطا"));
   let deadline=Date.now()+25000;
   while(Date.now()<deadline){
    diagnostics=window.LBankFeed.getDiagnostics();
