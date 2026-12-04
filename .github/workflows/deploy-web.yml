@@ -1,7 +1,7 @@
 name: Build and Deploy Web App - LBank Feed Rebuild
 on:
   pull_request:
-    branches: [ main ]
+    branches: [ main, fix/lbank-one-shot-contracts-8-stage-test ]
     paths:
       - 'web/**'
       - '.github/workflows/deploy-web.yml'
@@ -9,6 +9,7 @@ on:
     branches: [ main ]
     paths:
       - 'web/**'
+      - 'worker/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
