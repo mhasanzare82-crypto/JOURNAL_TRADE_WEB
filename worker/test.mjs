@@ -61,7 +61,7 @@ async function main() {
   let chartBody;
   const chart = await post({
     path: "/api/v3/market/kline",
-    params: { category: "linear", symbol: "GOLDUSDT", interval: "1m", startTime: 1700000000000, endTime: 1700000059000, limit: 1000 }
+    params: { category: "linear", symbol: "GOLDUSDT", interval: "1m", type: "mark", startTime: 1700000000000, endTime: 1700000059000, limit: 1000 }
   }, {
     FETCH: async (_url, options) => {
       chartBody = JSON.parse(options.body);
@@ -70,7 +70,7 @@ async function main() {
   });
   assert.equal(chart.status, 200);
   assert.deepEqual(chartBody, {
-    category: "linear", symbol: "GOLDUSDT", interval: "1m", limit: 1000, startTime: 1700000000000, endTime: 1700000059000
+    category: "linear", symbol: "GOLDUSDT", interval: "1m", limit: 1000, type: "mark", startTime: 1700000000000, endTime: 1700000059000
   });
 
   const upstreamFailure = await post({
