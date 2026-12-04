@@ -56,6 +56,12 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch active LBank linear futures symbol list for deployment
+        run: node web/update-lbank-symbols.cjs
       - name: Verify deployment directory
         run: test -s web/index.html
       - name: Configure GitHub Pages
