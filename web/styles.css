@@ -30,3 +30,10 @@ body{font-family:var(--font-persian-text),Tahoma,sans-serif}
 @media(max-width:520px){.typography-grid{grid-template-columns:1fr}}
 
 .grouped-number-input{direction:ltr;text-align:right;font-family:var(--font-english-numbers),Arial,sans-serif;font-variant-numeric:tabular-nums}
+
+.custom-font-field{min-width:0;padding:10px;border:1px solid var(--border,#263750);border-radius:10px}
+.custom-font-field input[type=file]{width:100%;min-width:0;max-width:100%;font-size:12px}
+.custom-font-field .row{align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.custom-font-field small{overflow-wrap:anywhere}
+.custom-font-field .small-btn{padding:5px 8px;font-size:11px}
+.error-text{color:#ff8585!important}
