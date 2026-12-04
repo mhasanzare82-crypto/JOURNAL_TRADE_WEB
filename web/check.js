@@ -231,6 +231,7 @@ console.log("PASS: empty Trading Cabin tab and page navigation.");
 
 const numberDisplaySource = fs.readFileSync("web/modules/number-display.js", "utf8");
 const settingsBackupSource = moduleFiles.find(file => file.name === "settings-backup.js")?.source || "";
+const coreSource = moduleFiles.find(file => file.name === "core.js")?.source || "";
 for (const required of ["createNumberDisplay", "MutationObserver", "CanvasRenderingContext2D", "persianDigits", "input[data-persian-numeric='true']"]) {
   if (!numberDisplaySource.includes(required)) throw new Error("Persian digit display engine is missing: " + required);
 }
@@ -238,7 +239,7 @@ for (const required of ['id="settingPersianDigits"', 'نمایش اعداد به
   if (!html.includes(required)) throw new Error("Persian digit display setting is missing: " + required);
 }
 if (!app.includes('numberDisplay.install()') || !app.includes('displayLocale=()=>S.settings.persianDigits?"fa-IR":"en-US"') ||
-    !settingsBackupSource.includes('numberDisplay.refresh()') || !core.includes('asciiDigits') || !numberDisplaySource.includes('input.type="text"') || !numberDisplaySource.includes('input.addEventListener("input"') || !core.includes('S.settings.persianDigits=S.settings.persianDigits===true')) {
+    !settingsBackupSource.includes('numberDisplay.refresh()') || !coreSource.includes('asciiDigits') || !numberDisplaySource.includes('input.type="text"') || !numberDisplaySource.includes('input.addEventListener("input"') || !coreSource.includes('S.settings.persianDigits=S.settings.persianDigits===true')) {
   throw new Error("Persian digit display must initialize, persist, format values, and parse Persian numeric input.");
 }
 const settingsStart = html.indexOf('<section id="settings"');
