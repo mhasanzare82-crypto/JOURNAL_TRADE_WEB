@@ -69,8 +69,32 @@ for (const id of ['sOpenPnl', 'sClosedPnl', 'sTotalPnl']) {
 for (const label of ['سود و زیان معاملات باز', 'سود و زیان معاملات بسته', 'سود و زیان کل']) {
   if (!dashboardMarkup.includes(label)) throw new Error('Dashboard account summary is missing: ' + label);
 }
-if (!html.includes('total=f+r') || !html.includes('openNet(t)') || !html.includes('num(t.netRealizedPnl)')) {
-  throw new Error('Account P/L metrics must be calculated from actual open and closed trades.');
+if (!html.includes('allRealized+f') || !html.includes('openNet(t)') || !html.includes('num(t.netRealizedPnl)')) {
+  throw new Error('Live account balance and P/L summary must include all closed trades and open floating P/L.');
+}
+for (const id of ['goalsFrom','goalsTo','accountStatsFrom','accountStatsTo','goalsRangeMessage','accountStatsRangeMessage']) {
+  if (dashboardMarkup.split('id="' + id + '"').length - 1 !== 1) {
+    throw new Error('Independent dashboard date-range control must exist exactly once: ' + id);
+  }
+}
+if (!html.includes('function closedTradesInRange(prefix)') ||
+    !html.includes('new Date(t.closedAt)') ||
+    !html.includes('day>=from') || !html.includes('day<=to')) {
+  throw new Error('Dashboard date filters must include only closed trades within the inclusive selected date range.');
+}
+if (!html.includes('c=closedTradesInRange("accountStats")') ||
+    !html.includes('rows=closedTradesInRange("goals")')) {
+  throw new Error('Account statistics and goals must use their own independent date filters.');
+}
+for (const id of ['dailyActual','weeklyActual','monthlyActual','dailyActualPct','weeklyActualPct','monthlyActualPct']) {
+  if (!dashboardMarkup.includes('id="' + id + '" type="text"') ||
+      !dashboardMarkup.includes('id="' + id + '" type="text"')) {
+    throw new Error('Goal actuals must be calculated from the selected date range: ' + id);
+  }
+}
+if (!html.includes('accountCurrentBalance",initial>0?fmt(initial+allRealized+f)') ||
+    !html.includes('accountTotalPnl",fmt(r)+" $"')) {
+  throw new Error('Current balance must remain live/all-time while account performance metrics use the selected period.');
 }
 if (!html.includes('.trade-profit-metrics{grid-template-columns:1fr')) {
   throw new Error('Account P/L metrics must stack vertically at full width.');
@@ -101,11 +125,11 @@ for (const label of [
   if (!dashboardMarkup.includes(label)) throw new Error('Account performance label is missing: ' + label);
 }
 for (const formula of [
-  'S.settings.accountInitialBalance', 'total=f+r',
+  'S.settings.accountInitialBalance', 'allRealized+f',
   'pct=v=>initial>0?fmt(v/initial*100,2)', 'num(t.margin)>0',
   'num(t.netRealizedPnl)/num(t.margin)*100',
   'Math.abs(num(t.netRealizedPnl))/num(t.margin)*100',
-  'rrValues=c.map(t=>ratio(t))'
+  'rrValues=c.map(t=>ratio(t))', 'closedTradesInRange("accountStats")'
 ]) {
   if (!html.includes(formula)) throw new Error('Account performance calculation is missing: ' + formula);
 }
