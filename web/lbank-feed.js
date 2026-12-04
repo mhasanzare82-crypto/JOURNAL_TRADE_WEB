@@ -1,7 +1,6 @@
 (function (root) {
   "use strict";
 
-  const API_BASE = "https://openapi.lbank.com";
   const TICKERS_PATH = "/api/v3/market/tickers-full";
   const DEFAULT_TIMEOUT_MS = 15000;
   const diagnostics = {
@@ -95,33 +94,42 @@
   async function request(path, body, options) {
     const config = options || {};
     const fetchImpl = config.fetchImpl || root.fetch.bind(root);
-    const now = config.now || Date.now;
     const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
+    const configuredProxy = config.proxyUrl || root.JOURNAL_LBANK_PROXY_URL || "";
+    const proxyBase = String(configuredProxy).trim().replace(/\\/+$/, "");
+    if (!proxyBase) {
+      throw new Error("آدرس Cloudflare Worker تنظیم نشده است؛ متغیر LBANK_PROXY_URL را در تنظیمات مخزن تعریف کنید.");
+    }
     const controller = new AbortController();
     const timer = root.setTimeout(() => controller.abort(), timeoutMs);
     let response;
     try {
-      response = await fetchImpl(API_BASE + path, {
+      response = await fetchImpl(proxyBase + "/api/lbank", {
         method: "POST",
         headers: {
           "Accept": "application/json",
-          "Content-Type": "application/json",
-          "ex-timestamp": (BigInt(Math.trunc(now())) * 1000000n).toString()
+          "Content-Type": "application/json"
         },
-        body: JSON.stringify(body || {}),
+        body: JSON.stringify({ path, params: body || {} }),
         signal: controller.signal
       });
     } catch (error) {
       if (error && error.name === "AbortError") {
-        throw new Error("درخواست LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
+        throw new Error("درخواست واسط LBank پس از " + Math.round(timeoutMs / 1000) + " ثانیه متوقف شد.");
       }
-      throw new Error("ارتباط مستقیم با API عمومی LBank برقرار نشد: " +
+      throw new Error("ارتباط با Cloudflare Worker برقرار نشد: " +
         String(error && error.message || error));
     } finally {
       root.clearTimeout(timer);
     }
     if (!response || !response.ok) {
-      throw new Error("LBank HTTP " + (response ? response.status : "بدون پاسخ"));
+      let detail = "";
+      try {
+        const errorPayload = await response.json();
+        detail = errorPayload && (errorPayload.message || errorPayload.detail) || "";
+      } catch (_) {}
+      throw new Error("LBank Proxy HTTP " + (response ? response.status : "بدون پاسخ") +
+        (detail ? ": " + detail : ""));
     }
     const payload = await response.json();
     if (!payload || Number(payload.code) !== 200) {
@@ -227,6 +235,6 @@
     fetchAll,
     parseTickerRows,
     close,
-    tickersUrl: API_BASE + TICKERS_PATH
+    proxyPath: "/api/lbank", tickersPath: TICKERS_PATH
   });
 })(typeof window !== "undefined" ? window : globalThis);
