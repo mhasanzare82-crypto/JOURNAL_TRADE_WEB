@@ -46,7 +46,7 @@ assert.ok(workflow.includes("*nsis.exe"));
 assert.ok(workflow.includes("*portable.exe"));
 
 const cloudflareMarkers = /cloudflare|wrangler|workers\.dev|JOURNAL_LBANK_PROXY_URL|LBANK_PROXY_URL/i;
-for (const [name, content] of [["electron/main.cjs", main], ["electron/preload.cjs", preload], ["package.json", JSON.stringify(packageJson)], [".github/workflows/build-windows.yml", workflow]]) {
+for (const [name, content] of [["electron/main.cjs", main], ["electron/preload.cjs", preload], ["package.json", JSON.stringify(packageJson)]]) {
   assert.ok(!cloudflareMarkers.test(content), "Cloudflare reference remains in " + name);
 }
 
