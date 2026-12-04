@@ -34,11 +34,18 @@ async function main() {
     page.on("pageerror", error => console.error("Browser page error:", error.message));
     await page.goto("http://127.0.0.1:4173/lbank-probe.html", { waitUntil: "load" });
     const result = await page.evaluate(async () => {
+      window.LBankFeed.resetDiagnostics();
+      const contracts = await window.LBankFeed.fetchLinearUsdtSymbols({ timeoutMs: 20000 });
+      const symbolDiagnostics = window.LBankFeed.getDiagnostics();
       const quotes = await window.LBankFeed.fetchAll({ timeoutMs: 20000 });
       const diagnostics = window.LBankFeed.getDiagnostics();
       return {
-        requestCount: diagnostics.requestsSent,
-        endpoint: diagnostics.endpoint,
+        symbolListRequestCount: symbolDiagnostics.symbolListRequestsSent,
+        symbolListEndpoint: symbolDiagnostics.symbolListEndpoint,
+        contractCount: contracts.length,
+        hasGoldContract: contracts.includes("GOLDUSDT"),
+        tickerRequestCount: diagnostics.requestsSent,
+        tickerEndpoint: diagnostics.endpoint,
         category: diagnostics.category,
         responseTickerCount: diagnostics.responseTickerCount,
         acceptedQuoteCount: diagnostics.acceptedQuoteCount,
@@ -47,8 +54,11 @@ async function main() {
       };
     });
     console.log("LBank full perpetual tickers browser report:\n" + JSON.stringify(result, null, 2));
-    if (result.requestCount !== 1 ||
-        result.endpoint !== "/api/v3/market/tickers-full" ||
+    if (result.symbolListRequestCount !== 1 ||
+        result.symbolListEndpoint !== "/api/v3/market/symbols" ||
+        result.contractCount <= 2 || !result.hasGoldContract ||
+        result.tickerRequestCount !== 1 ||
+        result.tickerEndpoint !== "/api/v3/market/tickers-full" ||
         result.category !== "linear" ||
         result.responseTickerCount <= 2 ||
         result.acceptedQuoteCount <= 2 ||
@@ -56,7 +66,7 @@ async function main() {
       throw new Error("The direct LBank all-linear-tickers request did not return multiple valid USDT perpetual prices: " +
         JSON.stringify(result));
     }
-    console.log("PASS: real browser CORS request received all linear-market tickers in one direct LBank API request.");
+    console.log("PASS: real browser completed both the contracts request and the all-linear-tickers request.");
   } catch (error) {
     throw error;
   } finally {
