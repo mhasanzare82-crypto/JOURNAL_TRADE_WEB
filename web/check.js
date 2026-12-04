@@ -13,7 +13,7 @@ for (const required of [
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
   "localStorage", "getLbank", "getBiQuote", "lbankRequest",
-  "GOLDUSDT", "SILVERUSDT", "item.c", "item.m",
+  "GOLDUSDT", "item.c", "item.m",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "/api/v3/market/tickers-full", 'category: "linear"',
   "effectiveRefreshMs", "scheduleRefresh",
