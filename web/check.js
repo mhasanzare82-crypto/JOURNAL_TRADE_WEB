@@ -230,7 +230,7 @@ console.log("PASS: empty Trading Cabin tab and page navigation.");
 
 
 const numberDisplaySource = fs.readFileSync("web/modules/number-display.js", "utf8");
-for (const required of ["createNumberDisplay", "MutationObserver", "CanvasRenderingContext2D", "persianDigits", "input[data-persian-numeric]"]) {
+for (const required of ["createNumberDisplay", "MutationObserver", "CanvasRenderingContext2D", "persianDigits", "input[data-persian-numeric='true']"]) {
   if (!numberDisplaySource.includes(required)) throw new Error("Persian digit display engine is missing: " + required);
 }
 for (const required of ['id="settingPersianDigits"', 'نمایش اعداد به زبان فارسی', 'فعال‌سازی رقم‌های فارسی در سراسر برنامه']) {
