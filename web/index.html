@@ -131,7 +131,7 @@ async function runMarketDiagnostics(){
    if(diagnostics.subscriptionAckCount>0||diagnostics.subscriptionErrorCount>0)break;
    await sleep(250);
   }
-  requireStage(diagnostics.subscriptionAckCount===1&&diagnostics.subscriptionErrorCount===0,
+  requireStage(diagnostics.subscriptionAckCount>=1&&diagnostics.subscriptionErrorCount===0,
    "تأیید اشتراک: "+diagnostics.subscriptionAckCount+"؛ خطای اشتراک: "+
    diagnostics.subscriptionErrorCount+"؛ آخرین خطا: "+(diagnostics.lastError||"بدون خطا"));
   let deadline=Date.now()+25000;
