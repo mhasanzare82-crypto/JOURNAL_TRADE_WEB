@@ -8,6 +8,7 @@ const moduleFiles = fs.readdirSync("web/modules")
   .sort()
   .map(name => ({ name, source: fs.readFileSync("web/modules/" + name, "utf8") }));
 const app = fs.readFileSync("web/app.js", "utf8");
+const styles = fs.readFileSync("web/styles.css", "utf8");
 if (!html.includes('<script type="module" src="./app.js"></script>')) {
   throw new Error("Expected the ES module application entry point.");
 }
@@ -25,7 +26,7 @@ for (const file of [{ name: "app.js", source: app }, ...moduleFiles]) {
 }
 new vm.Script(feed, { filename: "web/lbank-feed.js" });
 
-const all = [html, feed, app, ...moduleFiles.map(file => file.source)].join("\n");
+const all = [html, styles, feed, app, ...moduleFiles.map(file => file.source)].join("\n");
 for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
@@ -277,7 +278,7 @@ for (const required of [
     throw new Error("Market symbol categorization feature is missing: " + required);
   }
 }
-const marketRenderer = all.slice(all.indexOf("function renderQuotes()"), all.indexOf("function closedTradesInRange"));
+const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
 if (!marketRenderer.includes('rows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
   throw new Error("Market category filtering must retain every matching quote row.");
 }
