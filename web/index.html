@@ -47,6 +47,7 @@
 <section id="settings" class="page"><div class="grid two"><div class="panel"><h2>تنظیمات</h2><div class="field"><label>دقت اعشار قیمت</label><select id="settingPrecision"><option>0</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></div><div class="field"><label for="interval">فاصله به‌روزرسانی قیمت (ثانیه)</label><input id="interval" type="number" inputmode="numeric" min="1" max="3600" step="1" placeholder="مثلاً 5"><p class="muted small">عدد دلخواه را از ۱ تا ۳۶۰۰ ثانیه وارد کن. اگر کادر خالی باشد، مقدار پیش‌فرض ۵ ثانیه استفاده می‌شود.</p><p id="intervalMessage" class="muted small"></p></div><p class="muted small">معاملات و تنظیمات فقط در حافظه همین مرورگر ذخیره می‌شوند.</p></div><div class="panel"><h2>پشتیبان‌گیری و انتقال</h2><p class="muted small">برای انتقال داده‌ها به دستگاه دیگر، خروجی JSON بگیر و آن را در دستگاه مقصد بازیابی کن.</p><div class="actions"><button id="export" class="primary">خروجی پشتیبان JSON</button><label class="ghost" style="padding:9px 13px;border-radius:8px;cursor:pointer">بازیابی پشتیبان<input id="import" type="file" accept=".json,application/json" class="hidden"></label></div><p id="backupMsg" class="muted small"></p></div></div></section>
 <section id="detail" class="page"><div class="panel"><div class="row"><h2>جزئیات معامله</h2><button id="back" class="ghost">بازگشت</button></div><div id="detailBody"></div></div></section>
 </div>
+<script src="./lbank-config.js"></script>
 <script src="./lbank-feed.js"></script>
 <script>
 "use strict";
@@ -87,17 +88,18 @@ async function getLbank(){
 async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
- button.disabled=true;button.textContent="در حال آزمایش دریافت همه قراردادها و قیمت‌های LBank…";
- host.textContent="در حال ارسال درخواست یک‌جای فهرست تمام قراردادهای فیوچرز خطی و سپس درخواست یک‌جای تمام تیکرها.";
+ button.disabled=true;button.textContent="در حال اجرای تست ۸ مرحله‌ای از طریق Cloudflare Worker…";
+ host.textContent="در حال بررسی مسیر واسط، دریافت یک‌جای قراردادها و دریافت یک‌جای تمام تیکرهای LBank.";
  const results=[];
  const stages=[
-  "بارگذاری سرویس مستقیم LBank",
-  "ارسال دقیقاً یک درخواست برای فهرست تمام قراردادهای فیوچرز",
-  "اعتبارسنجی فهرست کامل قراردادهای فعال USDT",
-  "ارسال دقیقاً یک درخواست برای تمام تیکرهای فیوچرز خطی",
-  "دریافت و اعتبارسنجی پاسخ قیمت‌های بازار",
-  "اعتبارسنجی قیمت واقعی GOLDUSDT",
-  "ثبت قیمت‌ها و نمایش آن‌ها در جدول برنامه"
+  "بارگذاری ماژول دریافت قیمت و پردازش پاسخ LBank",
+  "اعتبارسنجی پیکربندی Cloudflare Worker و مسیر واسط",
+  "ارسال دقیقاً یک درخواست واسط برای فهرست قراردادهای LBank",
+  "اعتبارسنجی قراردادهای فعال USDT فیوچرز و وجود GOLDUSDT",
+  "ارسال دقیقاً یک درخواست واسط برای تمام تیکرهای فیوچرز خطی",
+  "پردازش پاسخ تجمیعی و اعتبارسنجی قیمت‌های معتبر",
+  "اعتبارسنجی قیمت GOLDUSDT و چند نماد مستقل",
+  "ثبت قیمت‌ها و نمایش قیمت‌های دریافتی در جدول"
  ];
  let stageIndex=0;
  const pass=detail=>{results.push({name:stages[stageIndex],ok:true,detail});stageIndex++};
@@ -106,28 +108,29 @@ async function runMarketDiagnostics(){
  try{
   requireStage(!!window.LBankFeed&&typeof window.LBankFeed.fetchLinearUsdtSymbols==="function"&&
    typeof window.LBankFeed.fetchAll==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
-   "ماژول دریافت فهرست قراردادها و قیمت‌های LBank بارگذاری شده است.");
+   "ماژول LBank بارگذاری شده و توابع دریافت و پردازش در دسترس هستند.");
+  const proxyUrl=String(window.JOURNAL_LBANK_PROXY_URL||"").trim();
+  requireStage(proxyUrl.startsWith("https://")||proxyUrl==="http://127.0.0.1"||proxyUrl.startsWith("http://127.0.0.1:"),
+   proxyUrl?"آدرس امن واسط تنظیم شده است: "+proxyUrl:"آدرس Cloudflare Worker تنظیم نشده است؛ LBANK_PROXY_URL باید HTTPS باشد.");
   window.LBankFeed.resetDiagnostics();
-  const contracts=await window.LBankFeed.fetchLinearUsdtSymbols({fetchImpl:fetch.bind(window)});
+  const contracts=await window.LBankFeed.fetchLinearUsdtSymbols();
   const symbolDiagnostics=window.LBankFeed.getDiagnostics();
   requireStage(symbolDiagnostics.symbolListRequestsSent===1&&
    symbolDiagnostics.symbolListEndpoint==="/api/v3/market/symbols",
-   "یک درخواست POST به "+symbolDiagnostics.symbolListEndpoint+" با category=linear ارسال شد.");
+   "یک درخواست واسط به مسیر "+symbolDiagnostics.symbolListEndpoint+" ارسال شد.");
   requireStage(contracts.length>2&&contracts.includes("GOLDUSDT"),
-   "تعداد قراردادهای فعال USDT فیوچرز: "+contracts.length+"؛ نمونه: "+contracts.slice(0,12).join("، "));
-  const quotes=await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)});
+   "قراردادهای فعال USDT: "+contracts.length+"؛ GOLDUSDT موجود است.");
+  const quotes=await window.LBankFeed.fetchAll();
   const diagnostics=window.LBankFeed.getDiagnostics();
   requireStage(diagnostics.requestsSent===1&&diagnostics.endpoint==="/api/v3/market/tickers-full"&&
    diagnostics.category==="linear",
-   "یک درخواست POST به "+diagnostics.endpoint+" با category=linear ارسال شد.");
+   "یک درخواست واسط برای تمام تیکرهای linear ارسال شد؛ تعداد درخواست: "+diagnostics.requestsSent+".");
   requireStage(diagnostics.responseTickerCount>2&&quotes.length>2,
-   "تیکرهای پاسخ LBank: "+diagnostics.responseTickerCount+"؛ قیمت‌های معتبر USDT: "+quotes.length);
+   "تیکرهای پاسخ: "+diagnostics.responseTickerCount+"؛ قیمت‌های معتبر: "+quotes.length+".");
   const gold=quotes.find(item=>item.symbol==="GOLDUSDT");
-  requireStage(!!gold&&Number(gold.price)>0,
-   gold?"قیمت واقعی GOLDUSDT از LBank: "+gold.price:
-   "GOLDUSDT در پاسخ قیمت یافت نشد؛ نمونه نمادها: "+quotes.slice(0,15).map(item=>item.symbol).join("، "));
-  requireStage(quotes.filter(item=>item.symbol!=="GOLDUSDT").length>1,
-   "قیمت چند قرارداد دیگر نیز دریافت شد: "+quotes.slice(0,12).map(item=>item.symbol).join("، "));
+  requireStage(!!gold&&Number(gold.price)>0&&quotes.filter(item=>item.symbol!=="GOLDUSDT").length>1,
+   gold?"قیمت GOLDUSDT: "+gold.price+"؛ تعداد نمادهای معتبر دیگر: "+(quotes.length-1):
+   "قیمت معتبر GOLDUSDT در پاسخ LBank وجود ندارد.");
   const cache=new Map(S.quotes.map(item=>[item.source+"|"+norm(item.symbol),item]));
   quotes.forEach(item=>cache.set("LBank Perpetual|"+norm(item.symbol),item));
   S.lbankSymbols=contracts;
@@ -144,16 +147,16 @@ async function runMarketDiagnostics(){
    item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
   $("search").value=oldSearch;
   renderQuotes();
-  requireStage(storedCount===quotes.length&&rows.length>1,
-   "قیمت‌های ثبت‌شده در وضعیت برنامه: "+storedCount+"؛ ردیف‌های دارای قیمت در جدول: "+rows.length+"؛ قراردادهای فهرست‌شده: "+contracts.length);
   try{persist()}catch(storageError){throw new Error("ذخیره وضعیت برنامه ناموفق بود: "+(storageError.message||storageError))}
+  requireStage(storedCount===quotes.length&&rows.length>1,
+   "قیمت‌های ذخیره‌شده: "+storedCount+"؛ ردیف‌های دارای قیمت در جدول: "+rows.length+"؛ قراردادها: "+contracts.length+".");
  }catch(error){
   if(stageIndex<stages.length&&(!results.length||results[results.length-1].ok))fail(error.message||String(error));
   while(stageIndex<stages.length)results.push({name:stages[stageIndex++],ok:null,detail:"به‌دلیل شکست مرحله قبلی اجرا نشد."});
  }finally{
   const passed=results.filter(item=>item.ok===true).length;
   const failed=results.filter(item=>item.ok===false).length;
-  host.innerHTML="<div style='padding:8px 0;font-weight:bold;color:"+(failed?"var(--r)":"var(--g)")+"'>نتیجه تست یک‌جای قراردادها و قیمت‌های LBank: "+passed+"/"+stages.length+" مرحله موفق"+(failed?"؛ اولین خطا در مرحله "+(results.findIndex(item=>item.ok===false)+1):"")+"</div>"+
+  host.innerHTML="<div style='padding:8px 0;font-weight:bold;color:"+(failed?"var(--r)":"var(--g)")+"'>نتیجه تست واسط و قیمت‌های LBank: "+passed+"/8 مرحله موفق"+(failed?"؛ اولین خطا در مرحله "+(results.findIndex(item=>item.ok===false)+1):"")+"</div>"+
    results.map((item,index)=>"<div style='padding:7px 0;border-bottom:1px solid var(--line)'><b style='color:"+(item.ok===true?"var(--g)":item.ok===false?"var(--r)":"var(--m)")+"'>"+(item.ok===true?"✓ ":item.ok===false?"✕ ":"– ")+(index+1)+". "+esc(item.name)+"</b><div style='overflow-wrap:anywhere'>"+esc(item.detail)+"</div></div>").join("");
   button.disabled=false;button.textContent="اجرای دوباره تست ۸ مرحله‌ای LBank";
  }
