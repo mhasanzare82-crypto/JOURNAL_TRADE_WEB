@@ -1,75 +1,205 @@
-const FONT_CHOICES = {
-  persianText: [
-    ["Tahoma", "Tahoma"],
-    ["Segoe UI", "Segoe UI"],
-    ["system-ui", "System UI"],
-    ["serif", "Serif"],
-    ["sans-serif", "Sans Serif"]
-  ],
-  englishText: [
-    ["Arial", "Arial"],
-    ["Verdana", "Verdana"],
-    ["Georgia", "Georgia"],
-    ["system-ui", "System UI"],
-    ["monospace", "Monospace"]
-  ],
-  persianNumbers: [
-    ["Tahoma", "Tahoma"],
-    ["Segoe UI", "Segoe UI"],
-    ["system-ui", "System UI"],
-    ["serif", "Serif"],
-    ["monospace", "Monospace"]
-  ],
-  englishNumbers: [
-    ["Arial", "Arial"],
-    ["Verdana", "Verdana"],
-    ["Georgia", "Georgia"],
-    ["system-ui", "System UI"],
-    ["monospace", "Monospace"]
-  ]
-};
+const FONT_FIELDS = [
+  ["persianText", "فونت نوشته‌های فارسی", "fontFilePersianText", "fontStatusPersianText"],
+  ["englishText", "فونت نوشته‌های انگلیسی", "fontFileEnglishText", "fontStatusEnglishText"],
+  ["persianNumbers", "فونت اعداد فارسی", "fontFilePersianNumbers", "fontStatusPersianNumbers"],
+  ["englishNumbers", "فونت اعداد انگلیسی", "fontFileEnglishNumbers", "fontStatusEnglishNumbers"]
+];
 
 const DEFAULTS = {
-  persianText: "Tahoma",
-  englishText: "Arial",
-  persianNumbers: "Tahoma",
-  englishNumbers: "Arial"
+  persianText: null,
+  englishText: null,
+  persianNumbers: null,
+  englishNumbers: null
 };
 
-const PERSIAN_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF]/;
-const LATIN_RE = /[A-Za-z]/;
-const NUMBER_RE = /[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.:%٪$]*/g;
-const PERSIAN_DIGIT_RE = /[۰-۹٠-٩]/;
+const DB_NAME = "journal-trade-custom-fonts";
+const STORE_NAME = "fonts";
+const MAX_FONT_BYTES = 15 * 1024 * 1024;
+const FONT_TYPES = new Set([".ttf", ".otf", ".woff", ".woff2"]);
 
 export function createTypography({ $, S, persist }) {
   let observer = null;
+  let databasePromise = null;
+  const loadedFaces = new Map();
 
   function settings() {
     const current = S.settings.typography && typeof S.settings.typography === "object"
       ? S.settings.typography
       : {};
     S.settings.typography = { ...DEFAULTS, ...current };
-    Object.keys(DEFAULTS).forEach(key => {
-      if (!FONT_CHOICES[key].some(([value]) => value === S.settings.typography[key])) {
-        S.settings.typography[key] = DEFAULTS[key];
-      }
-    });
     return S.settings.typography;
   }
 
-  function cssFamily(value) {
-    return ["system-ui", "serif", "sans-serif", "monospace"].includes(value)
-      ? value
-      : '"' + value + '"';
+  function openDatabase() {
+    if (databasePromise) return databasePromise;
+    databasePromise = new Promise((resolve, reject) => {
+      if (!("indexedDB" in window)) {
+        reject(new Error("مرورگر از ذخیره‌سازی محلی فونت پشتیبانی نمی‌کند."));
+        return;
+      }
+      const request = indexedDB.open(DB_NAME, 1);
+      request.onupgradeneeded = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains(STORE_NAME)) {
+          db.createObjectStore(STORE_NAME, { keyPath: "key" });
+        }
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("باز کردن حافظه فونت‌ها ناموفق بود."));
+    });
+    return databasePromise;
+  }
+
+  async function saveFont(key, file) {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.objectStore(STORE_NAME).put({
+        key,
+        name: file.name,
+        type: file.type || "",
+        blob: file,
+        savedAt: Date.now()
+      });
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("ذخیره فونت انجام نشد."));
+      transaction.onabort = () => reject(transaction.error || new Error("ذخیره فونت لغو شد."));
+    });
+  }
+
+  async function readFont(key) {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const request = db.transaction(STORE_NAME, "readonly").objectStore(STORE_NAME).get(key);
+      request.onsuccess = () => resolve(request.result || null);
+      request.onerror = () => reject(request.error || new Error("خواندن فونت ذخیره‌شده ناموفق بود."));
+    });
+  }
+
+  async function removeFont(key) {
+    const db = await openDatabase();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      transaction.objectStore(STORE_NAME).delete(key);
+      transaction.oncomplete = resolve;
+      transaction.onerror = () => reject(transaction.error || new Error("حذف فونت انجام نشد."));
+    });
+  }
+
+  function familyFor(key) {
+    return "JournalCustom_" + key;
   }
 
   function apply() {
     const value = settings();
     const root = document.documentElement;
-    root.style.setProperty("--font-persian-text", cssFamily(value.persianText));
-    root.style.setProperty("--font-english-text", cssFamily(value.englishText));
-    root.style.setProperty("--font-persian-numbers", cssFamily(value.persianNumbers));
-    root.style.setProperty("--font-english-numbers", cssFamily(value.englishNumbers));
+    FONT_FIELDS.forEach(([key]) => {
+      const family = value[key] ? familyFor(key) : "";
+      const fallback = key === "persianText" || key === "persianNumbers" ? "Tahoma" : "Arial";
+      root.style.setProperty("--font-" + key.replace(/[A-Z]/g, m => "-" + m.toLowerCase()),
+        family ? '"' + family + '",' + fallback + ",sans-serif" : fallback + ",sans-serif");
+    });
+  }
+
+  async function installFont(key, blob) {
+    if (typeof FontFace === "undefined" || !document.fonts) {
+      throw new Error("مرورگر این دستگاه امکان بارگذاری فونت سفارشی را ندارد.");
+    }
+    const family = familyFor(key);
+    const previous = loadedFaces.get(key);
+    if (previous) document.fonts.delete(previous);
+    const face = new FontFace(family, await blob.arrayBuffer());
+    await face.load();
+    document.fonts.add(face);
+    loadedFaces.set(key, face);
+    settings()[key] = true;
+    apply();
+  }
+
+  function setStatus(id, message, isError = false) {
+    const node = $(id);
+    if (!node) return;
+    node.textContent = message;
+    node.classList.toggle("error-text", isError);
+  }
+
+  async function handleUpload(key, inputId, statusId) {
+    const input = $(inputId);
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    const extension = file.name.slice(file.name.lastIndexOf(".")).toLowerCase();
+    if (!FONT_TYPES.has(extension)) {
+      setStatus(statusId, "فرمت پشتیبانی نمی‌شود؛ فایل TTF، OTF، WOFF یا WOFF2 انتخاب کن.", true);
+      input.value = "";
+      return;
+    }
+    if (!file.size || file.size > MAX_FONT_BYTES) {
+      setStatus(statusId, "حجم فونت باید کمتر از ۱۵ مگابایت باشد.", true);
+      input.value = "";
+      return;
+    }
+    setStatus(statusId, "در حال بررسی و ذخیره فونت…");
+    try {
+      const family = familyFor(key);
+      const testFace = new FontFace(family, await file.arrayBuffer());
+      await testFace.load();
+      document.fonts.add(testFace);
+      await saveFont(key, file);
+      const previous = loadedFaces.get(key);
+      if (previous) document.fonts.delete(previous);
+      loadedFaces.set(key, testFace);
+      settings()[key] = true;
+      persist();
+      apply();
+      setStatus(statusId, "فونت فعال است: " + file.name);
+    } catch (error) {
+      setStatus(statusId, error && error.message ? error.message : "بارگذاری فونت ناموفق بود.", true);
+    } finally {
+      input.value = "";
+    }
+  }
+
+  async function clearFont(key, statusId) {
+    try {
+      await removeFont(key);
+      const face = loadedFaces.get(key);
+      if (face) document.fonts.delete(face);
+      loadedFaces.delete(key);
+      settings()[key] = false;
+      persist();
+      apply();
+      setStatus(statusId, "فونت سفارشی حذف شد؛ فونت پیش‌فرض فعال است.");
+    } catch (error) {
+      setStatus(statusId, error && error.message ? error.message : "حذف فونت ناموفق بود.", true);
+    }
+  }
+
+  function bind() {
+    FONT_FIELDS.forEach(([key, , inputId, statusId]) => {
+      const input = $(inputId);
+      const clear = $("clear" + inputId.slice(8));
+      if (input) input.onchange = () => handleUpload(key, inputId, statusId);
+      if (clear) clear.onclick = () => clearFont(key, statusId);
+    });
+  }
+
+  async function restoreFonts() {
+    for (const [key, , , statusId] of FONT_FIELDS) {
+      if (!settings()[key]) continue;
+      try {
+        const saved = await readFont(key);
+        if (!saved || !saved.blob) {
+          settings()[key] = false;
+          continue;
+        }
+        await installFont(key, saved.blob);
+        setStatus(statusId, "فونت فعال است: " + saved.name);
+      } catch (error) {
+        setStatus(statusId, "بازیابی فونت ناموفق بود؛ دوباره فایل را انتخاب کن.", true);
+      }
+    }
+    persist();
+    apply();
   }
 
   function formatNumericInput(input) {
@@ -88,9 +218,7 @@ export function createTypography({ $, S, persist }) {
     input.type = "text";
     input.inputMode = input.inputMode || "decimal";
     input.classList.add("grouped-number-input");
-    input.addEventListener("focus", () => {
-      input.value = String(input.value || "").replace(/,/g, "");
-    });
+    input.addEventListener("focus", () => { input.value = String(input.value || "").replace(/,/g, ""); });
     input.addEventListener("blur", () => formatNumericInput(input));
     formatNumericInput(input);
   }
@@ -106,15 +234,12 @@ export function createTypography({ $, S, persist }) {
         span.className = kind === "fa" ? "typography-persian-text" : "typography-english-text";
         span.textContent = run;
         fragment.appendChild(span);
-      } else {
-        fragment.appendChild(document.createTextNode(run));
-      }
+      } else fragment.appendChild(document.createTextNode(run));
       run = "";
     };
     for (const character of Array.from(text)) {
       const code = character.codePointAt(0);
-      const nextKind = (code >= 0x0600 && code <= 0x08FF) ? "fa"
-        : (/[A-Za-z]/.test(character) ? "en" : "neutral");
+      const nextKind = (code >= 0x0600 && code <= 0x08FF) ? "fa" : (/[A-Za-z]/.test(character) ? "en" : "neutral");
       if (run && nextKind !== kind) flush();
       kind = nextKind;
       run += character;
@@ -127,20 +252,18 @@ export function createTypography({ $, S, persist }) {
     const parent = node.parentElement;
     if (!parent || parent.closest(".typography-persian-text,.typography-english-text,.typography-number-run") ||
         /^(SCRIPT|STYLE|TEXTAREA|INPUT|SELECT|OPTION|CODE|PRE)$/i.test(parent.tagName)) return;
-
     const value = node.nodeValue;
     const fragment = document.createDocumentFragment();
     let cursor = 0;
-    for (const match of value.matchAll(NUMBER_RE)) {
-      const index = match.index;
-      appendTextRun(fragment, value.slice(cursor, index));
+    for (const match of value.matchAll(/[0-9۰-۹٠-٩][0-9۰-۹٠-٩,٬٫.:%٪$]*/g)) {
+      appendTextRun(fragment, value.slice(cursor, match.index));
       const span = document.createElement("span");
-      span.className = PERSIAN_DIGIT_RE.test(match[0])
+      span.className = /[۰-۹٠-٩]/.test(match[0])
         ? "typography-number-run typography-persian-numbers"
         : "typography-number-run typography-english-numbers";
       span.textContent = match[0];
       fragment.appendChild(span);
-      cursor = index + match[0].length;
+      cursor = match.index + match[0].length;
     }
     appendTextRun(fragment, value.slice(cursor));
     if (fragment.childNodes.length) node.parentNode.replaceChild(fragment, node);
@@ -153,17 +276,12 @@ export function createTypography({ $, S, persist }) {
       const replacement = document.createTextNode(node.nodeValue || "");
       parent.replaceWith(replacement);
       formatTextNode(replacement);
-      return;
-    }
-    formatTextNode(node);
+    } else formatTextNode(node);
   }
 
   function scan(root) {
     if (!root) return;
-    if (root.nodeType === Node.TEXT_NODE) {
-      refreshTextNode(root);
-      return;
-    }
+    if (root.nodeType === Node.TEXT_NODE) { refreshTextNode(root); return; }
     if (root.nodeType !== Node.ELEMENT_NODE && root.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
     if (root.nodeType === Node.ELEMENT_NODE) {
       if (root.matches("input[type='number']")) enhanceNumericInput(root);
@@ -177,35 +295,15 @@ export function createTypography({ $, S, persist }) {
     nodes.forEach(formatTextNode);
   }
 
-  function bind() {
-    Object.keys(DEFAULTS).forEach(key => {
-      const id = "font" + key[0].toUpperCase() + key.slice(1);
-      const control = $(id);
-      if (!control) return;
-      control.value = settings()[key];
-      control.onchange = () => {
-        const next = control.value;
-        if (!FONT_CHOICES[key].some(([value]) => value === next)) {
-          control.value = settings()[key];
-          return;
-        }
-        settings()[key] = next;
-        persist();
-        apply();
-      };
-    });
-  }
-
   function init() {
     apply();
+    restoreFonts();
     scan(document.body);
     if (typeof MutationObserver !== "undefined") {
-      observer = new MutationObserver(records => {
-        records.forEach(record => {
-          if (record.type === "characterData") refreshTextNode(record.target);
-          record.addedNodes && record.addedNodes.forEach(scan);
-        });
-      });
+      observer = new MutationObserver(records => records.forEach(record => {
+        if (record.type === "characterData") refreshTextNode(record.target);
+        if (record.addedNodes) record.addedNodes.forEach(scan);
+      }));
       observer.observe(document.body, { childList: true, subtree: true, characterData: true });
     }
   }
