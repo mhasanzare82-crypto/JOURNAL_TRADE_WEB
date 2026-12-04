@@ -77,8 +77,9 @@ async function lbankRequest(path,body){
  return window.LBankFeed.request(path,body,{fetchImpl:fetch.bind(window)});
 }
 async function getLbank(){
- const quotes=await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)});
- S.lbankSymbols=quotes.map(item=>item.symbol);
+ const pairs=await window.LBankFeed.getLinearUsdtSymbols({fetchImpl:fetch.bind(window)});
+ const quotes=await window.LBankFeed.fetchAll({pairs,fetchImpl:fetch.bind(window)});
+ S.lbankSymbols=pairs;
  S.lbankLastSuccessAt=Date.now();
  S.lbankFailures=0;
  S.lbankError="";
@@ -87,19 +88,19 @@ async function getLbank(){
 async function runMarketDiagnostics(){
  const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");
  if(button.disabled)return;
- button.disabled=true;button.textContent="در حال اجرای تست یکپارچه…";
- host.textContent="تمام مراحل اتصال مستقیم LBank تا نمایش قیمت GOLDUSDT بررسی می‌شود.";
+ button.disabled=true;button.textContent="در حال اجرای تست همه نمادهای LBank…";
+ host.textContent="فهرست کامل قراردادهای فعال USDT فیوچرز دریافت و در گروه‌های حداکثر ۳۰تایی مشترک می‌شود.";
  const results=[];
  const stages=[
-  "بارگذاری سرویس دریافت قیمت LBank",
-  "برقراری اتصال WebSocket (شامل DNS/TLS و handshake مرورگر)",
-  "ارسال درخواست اشتراک GOLDUSDT فیوچرز",
+  "بارگذاری سرویس مستقیم LBank",
+  "دریافت فهرست تمام قراردادهای فعال USDT فیوچرز",
+  "برقراری اتصال WebSocket مستقیم LBank",
+  "ارسال اشتراک همه نمادها در گروه‌های مجاز",
   "دریافت پیام خام از LBank",
-  "استخراج تیکر واقعی نماد GOLDUSDT",
-  "اعتبارسنجی قیمت عددی مثبت",
-  "دریافت به‌روزرسانی دوم و تأیید زنده‌بودن جریان",
-  "انتقال قیمت LBank به وضعیت داخلی برنامه",
-  "نمایش ردیف GOLDUSDT با منبع LBank در جدول"
+  "دریافت و اعتبارسنجی تیکر واقعی GOLDUSDT",
+  "دریافت تیکر دوم GOLDUSDT و تأیید جریان زنده",
+  "انتقال تمام قیمت‌های دریافت‌شده به وضعیت برنامه",
+  "نمایش قیمت LBank در جدول برنامه"
  ];
  let stageIndex=0;
  const pass=detail=>{results.push({name:stages[stageIndex],ok:true,detail});stageIndex++};
@@ -107,53 +108,61 @@ async function runMarketDiagnostics(){
  const requireStage=(condition,detail)=>{if(!condition){fail(detail);throw new Error(detail)}pass(detail)};
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  try{
-  requireStage(!!window.LBankFeed&&typeof window.LBankFeed.fetchAll==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
-   "فایل lbank-feed.js بارگذاری شده و رابط تست تشخیصی در دسترس است.");
+  requireStage(!!window.LBankFeed&&typeof window.LBankFeed.getLinearUsdtSymbols==="function"&&typeof window.LBankFeed.resetDiagnostics==="function",
+   "ماژول دریافت قیمت و ابزار تشخیص بارگذاری شده‌اند.");
   window.LBankFeed.resetDiagnostics();
+  const symbols=await window.LBankFeed.getLinearUsdtSymbols({fetchImpl:fetch.bind(window)});
+  requireStage(symbols.length>2&&symbols.includes("GOLDUSDT"),
+   "تعداد نمادهای فعال USDT فیوچرز: "+symbols.length+"؛ نمونه: "+symbols.slice(0,12).join("، "));
   const quotes=await getLbank();
   let diagnostics=window.LBankFeed.getDiagnostics();
   requireStage(!!diagnostics.socketOpenedAt,
-   diagnostics.lastError||"رویداد open دریافت شد؛ آدرس: "+window.LBankFeed.websocketUrl);
-  requireStage(!!diagnostics.subscriptionSentAt&&diagnostics.subscribedPairs.includes("GOLDUSDT"),
-   "درخواست اشتراک tick بازار linear برای GOLDUSDT ارسال شد.");
+   diagnostics.lastError||"اتصال WebSocket برقرار شد: "+window.LBankFeed.websocketUrl);
+  const expectedTopics=Math.ceil(symbols.length/30);
+  requireStage(diagnostics.subscriptionSentAt&&diagnostics.subscribedPairs.length===symbols.length&&expectedTopics>0,
+   "تعداد نمادهای ارسالی: "+diagnostics.subscribedPairs.length+"؛ تعداد گروه‌های اشتراک موردنیاز: "+expectedTopics+"؛ حداکثر ۳۰ نماد در هر گروه.");
   requireStage(diagnostics.rawMessageCount>0,
    "تعداد پیام‌های خام دریافت‌شده: "+diagnostics.rawMessageCount);
-  let gold=quotes.find(item=>item.symbol==="GOLDUSDT");
-  requireStage(!!gold,
-   "تیکر GOLDUSDT از پیام واقعی WebSocket استخراج شد؛ نمادهای دریافتی: "+quotes.map(item=>item.symbol).join("، "));
-  requireStage(Number.isFinite(Number(gold.price))&&Number(gold.price)>0,
-   "قیمت استخراج‌شده: "+String(gold.price));
+  let deadline=Date.now()+25000;
+  while(Date.now()<deadline){
+   diagnostics=window.LBankFeed.getDiagnostics();
+   if((diagnostics.tickerCounts.GOLDUSDT||0)>0)break;
+   await sleep(250);
+  }
+  let gold=(await window.LBankFeed.fetchAll({pairs:["GOLDUSDT"]})).find(item=>item.symbol==="GOLDUSDT");
+  diagnostics=window.LBankFeed.getDiagnostics();
+  requireStage(!!gold&&Number(gold.price)>0,
+   gold?"قیمت GOLDUSDT: "+gold.price:"در مهلت ۲۵ ثانیه‌ای تیکر GOLDUSDT دریافت نشد؛ نمادهای دارای تیکر: "+Object.keys(diagnostics.tickerCounts).join("، "));
   const firstGoldCount=diagnostics.tickerCounts.GOLDUSDT||0;
-  const deadline=Date.now()+18000;
+  deadline=Date.now()+18000;
   while(Date.now()<deadline){
    await sleep(250);
    diagnostics=window.LBankFeed.getDiagnostics();
    if((diagnostics.tickerCounts.GOLDUSDT||0)>firstGoldCount)break;
   }
   requireStage((diagnostics.tickerCounts.GOLDUSDT||0)>firstGoldCount,
-   "تعداد تیکرهای معتبر GOLDUSDT: "+(diagnostics.tickerCounts.GOLDUSDT||0)+"؛ آخرین دریافت: "+(diagnostics.lastTickerAt?new Date(diagnostics.lastTickerAt).toLocaleTimeString("fa-IR"):"ثبت نشده"));
-  const latestQuotes=await window.LBankFeed.fetchAll({pairs:["GOLDUSDT"]});
-  gold=latestQuotes.find(item=>item.symbol==="GOLDUSDT");
+   "تعداد تیکرهای GOLDUSDT: "+(diagnostics.tickerCounts.GOLDUSDT||0)+"؛ آخرین دریافت: "+(diagnostics.lastTickerAt?new Date(diagnostics.lastTickerAt).toLocaleTimeString("fa-IR"):"ثبت نشده"));
+  const latestQuotes=await window.LBankFeed.fetchAll({pairs:symbols});
   const cache=new Map(S.quotes.map(item=>[item.source+"|"+norm(item.symbol),item]));
-  cache.set("LBank Perpetual|"+norm(gold.symbol),gold);
-  S.lbankSymbols=[gold.symbol];
+  latestQuotes.forEach(item=>cache.set("LBank Perpetual|"+norm(item.symbol),item));
+  S.lbankSymbols=symbols;
   S.lbankLastSuccessAt=Date.now();
   S.lbankFailures=0;
   S.lbankError="";
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
-  const stored=S.quotes.find(item=>item.source==="LBank Perpetual"&&norm(item.symbol)==="GOLDUSDT");
-  requireStage(!!stored&&Number(stored.price)>0,
-   "قیمت "+stored.price+" در S.quotes با source دقیق LBank Perpetual ذخیره شد؛ داده BiQuote در این بررسی دخالت ندارد.");
+  const lbankQuotes=S.quotes.filter(item=>item.source==="LBank Perpetual"&&Number(item.price)>0);
+  requireStage(lbankQuotes.length>0,
+   "قیمت‌های ذخیره‌شده از LBank: "+lbankQuotes.length+" از "+symbols.length+" نماد فعال؛ نمادهای دارای قیمت: "+lbankQuotes.map(item=>item.symbol).join("، "));
   const oldSearch=$("search").value;
   $("search").value="GOLDUSDT";
   renderQuotes();
   const row=Array.from($("quotes").querySelectorAll("tr")).find(item=>
-   item.cells.length>=7&&item.cells[0].textContent.trim().toUpperCase()==="GOLDUSDT"&&
+   item.cells.length>=4&&item.cells[0].textContent.trim().toUpperCase()==="GOLDUSDT"&&
    item.cells[2].textContent.trim()==="LBank Perpetual"&&item.cells[3].textContent.trim()!==""&&item.cells[3].textContent.trim()!=="—");
   $("search").value=oldSearch;
   renderQuotes();
   requireStage(!!row,
-   row?"ردیف GOLDUSDT با منبع LBank Perpetual و قیمت مثبت در DOM ساخته شد.":"ردیف اختصاصی LBank در جدول پیدا نشد.");
+   "ردیف GOLDUSDT با منبع LBank Perpetual در جدول نمایش داده شد.");
   try{persist()}catch(storageError){results.push({name:"ذخیره‌سازی وضعیت برنامه",ok:false,detail:storageError.message||String(storageError)})}
  }catch(error){
   if(stageIndex<stages.length&&(!results.length||results[results.length-1].ok))fail(error.message||String(error));
@@ -161,9 +170,9 @@ async function runMarketDiagnostics(){
  }finally{
   const passed=results.filter(item=>item.ok===true).length;
   const failed=results.filter(item=>item.ok===false).length;
-  host.innerHTML="<div style='padding:8px 0;font-weight:bold;color:"+(failed?"var(--r)":"var(--g)")+"'>نتیجه تست یکپارچه: "+passed+"/"+stages.length+" مرحله موفق"+(failed?"؛ اولین خطا در مرحله "+(results.findIndex(item=>item.ok===false)+1):"")+"</div>"+
+  host.innerHTML="<div style='padding:8px 0;font-weight:bold;color:"+(failed?"var(--r)":"var(--g)")+"'>نتیجه تست همه نمادها: "+passed+"/"+stages.length+" مرحله موفق"+(failed?"؛ اولین خطا در مرحله "+(results.findIndex(item=>item.ok===false)+1):"")+"</div>"+
    results.map((item,index)=>"<div style='padding:7px 0;border-bottom:1px solid var(--line)'><b style='color:"+(item.ok===true?"var(--g)":item.ok===false?"var(--r)":"var(--m)")+"'>"+(item.ok===true?"✓ ":item.ok===false?"✕ ":"– ")+(index+1)+". "+esc(item.name)+"</b><div style='overflow-wrap:anywhere'>"+esc(item.detail)+"</div></div>").join("");
-  button.disabled=false;button.textContent="اجرای دوباره تست یکپارچه LBank";
+  button.disabled=false;button.textContent="اجرای دوباره تست همه نمادهای LBank";
  }
 }
 async function getBiQuote(){
