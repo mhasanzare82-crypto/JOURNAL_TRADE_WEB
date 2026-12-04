@@ -9,7 +9,7 @@
   const quotesBySymbol = new Map();
   let linearSymbolsCache = null;
   const diagnostics = {
-    connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
+    connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null, subscriptionMessagesSent: 0,
     rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
     tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
     lastError: "", lastCloseCode: null, subscribedPairs: []
@@ -20,7 +20,7 @@
     quotesBySymbol.clear();
     linearSymbolsCache = null;
     Object.assign(diagnostics, {
-      connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
+      connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null, subscriptionMessagesSent: 0,
       rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
       tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
       lastError: "", lastCloseCode: null, subscribedPairs: []
@@ -130,17 +130,20 @@
   }
 
   function sendSubscription(ws, pairs, now) {
-    const topics = chunkPairs(pairs).map(group => ({
-      t: "tick",
-      ch: "linear",
-      p: { pairs: group }
-    }));
-    ws.send(JSON.stringify({
-      op: "sub",
-      ts: now(),
-      tid: "journal-tick-" + Math.random().toString(36).slice(2, 14),
-      tps: topics
-    }));
+    const groups = chunkPairs(pairs);
+    groups.forEach((group, index) => {
+      ws.send(JSON.stringify({
+        op: "sub",
+        ts: now(),
+        tid: "journal-tick-" + index + "-" + Math.random().toString(36).slice(2, 10),
+        tps: [{
+          t: "tick",
+          ch: "linear",
+          p: { pairs: group }
+        }]
+      }));
+      diagnostics.subscriptionMessagesSent += 1;
+    });
   }
 
   function connect(pairs, options) {
@@ -220,8 +223,8 @@
         }
 
         const code = message && message.data && Number(message.data.code);
-        if (message && message.tps && message.tps.t === "tick" &&
-            message.data && code && code !== 200) {
+        const operation = message && (message.op || (message.data && message.data.op));
+        if (operation === "sub" && code && code !== 200) {
           finish(new Error("LBank اشتراک قیمت را نپذیرفت: " +
             String(message.data.message || code)));
           return;
