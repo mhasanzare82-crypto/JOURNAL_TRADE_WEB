@@ -32,20 +32,25 @@ async function main() {
     });
     await page.goto("http://127.0.0.1:4173/lbank-probe.html");
     const result = await page.evaluate(async () => {
-      const quotes = await window.LBankFeed.fetchAll({
-        pairs: ["GOLDUSDT"],
-        timeoutMs: 20000
-      });
+      const symbols = await window.LBankFeed.getLinearUsdtSymbols();
+      const quotes = await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 30000 });
+      const pricedSymbols = quotes.filter(item => Number(item.price) > 0).map(item => item.symbol);
       return {
-        count: quotes.length,
+        activeSymbolCount: symbols.length,
+        subscribedSymbolCount: window.LBankFeed.getDiagnostics().subscribedPairs.length,
+        pricedSymbolCount: pricedSymbols.length,
+        missingPriceCount: symbols.length - pricedSymbols.length,
+        missingPriceSample: symbols.filter(symbol => !pricedSymbols.includes(symbol)).slice(0, 15),
         quote: quotes.find(item => item.symbol === "GOLDUSDT") || null,
+        sample: quotes.slice(0, 8),
         websocket: window.LBankFeed.websocketUrl
       };
     });
-    if (!result.quote || !(Number(result.quote.price) > 0)) {
-      throw new Error("LBank WebSocket did not return a valid GOLDUSDT futures price.");
+    if (!result.quote || !(Number(result.quote.price) > 0) || result.activeSymbolCount <= 2 ||
+        result.subscribedSymbolCount !== result.activeSymbolCount || result.pricedSymbolCount <= 2) {
+      throw new Error("LBank did not return a usable multi-symbol futures snapshot: " + JSON.stringify(result));
     }
-    console.log("PASS: Browser connected directly to LBank V3 WebSocket and received GOLDUSDT: " +
+    console.log("PASS: Browser loaded all active LBank futures symbols, fetched the direct REST ticker snapshot, subscribed the complete symbol list, and received GOLDUSDT: " +
       JSON.stringify(result));
     await page.evaluate(() => window.LBankFeed.close());
   } finally {
