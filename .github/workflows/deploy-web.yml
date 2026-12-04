@@ -46,14 +46,6 @@ jobs:
         env:
           LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
         run: node web/configure-lbank-proxy.cjs
-      - name: Configure LBank Worker endpoint
-        env:
-          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
-        run: node web/configure-lbank-proxy.cjs
-      - name: Configure LBank Worker endpoint
-        env:
-          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
-        run: node web/configure-lbank-proxy.cjs
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
@@ -78,6 +70,10 @@ jobs:
           node-version: 22
       - name: Fetch active LBank linear futures symbol list for preview
         run: node web/update-lbank-symbols.cjs
+      - name: Configure LBank Worker endpoint
+        env:
+          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
+        run: node web/configure-lbank-proxy.cjs
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
@@ -113,6 +109,10 @@ jobs:
           node-version: 22
       - name: Fetch active LBank linear futures symbol list for deployment
         run: node web/update-lbank-symbols.cjs
+      - name: Configure LBank Worker endpoint
+        env:
+          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
+        run: node web/configure-lbank-proxy.cjs
       - name: Build standalone file:// edition
         run: |
           npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
