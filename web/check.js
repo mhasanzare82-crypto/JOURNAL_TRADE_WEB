@@ -152,7 +152,7 @@ for (const required of ['function renderPerformanceCalendar()', 'function movePe
 }
 if (!html.includes('$("performanceMonthUsd").textContent=fmt(total)+" $"') || !html.includes('$("performanceMonthPct").textContent=pct===null?"—":fmt(pct,2)+"%"')) throw new Error('Monthly calendar must show dollar and percentage performance.');
 if (!html.includes('calendar-day "+sign') || !html.includes('calendar-day .day-pnl')) throw new Error('Calendar days must visually distinguish positive and negative daily performance.');
-if (!html.includes('class="num "+(num(t.netRealizedPnl)>0?"pos":num(t.netRealizedPnl)<0?"neg":"")')) throw new Error('Closed trade P/L values must use signed positive/negative colors.');
+if (!html.includes('class=num "+(num(t.netRealizedPnl)>0?"pos":num(t.netRealizedPnl)<0?"neg":"")')) throw new Error('Closed trade P/L values must use signed positive/negative colors.');
 
 if (!html.includes('.account-performance-grid{grid-template-columns:1fr;')) throw new Error('Account metrics must stack at full width.');
 if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
