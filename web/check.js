@@ -8,10 +8,10 @@ const moduleFiles = fs.readdirSync("web/modules")
   .sort()
   .map(name => ({ name, source: fs.readFileSync("web/modules/" + name, "utf8") }));
 const app = fs.readFileSync("web/app.js", "utf8");
-if (!all.includes('<script type="module" src="./app.js"></script>')) {
+if (!html.includes('<script type="module" src="./app.js"></script>')) {
   throw new Error("Expected the ES module application entry point.");
 }
-if (!all.includes('<script src="./lbank-feed.js"></script>')) {
+if (!html.includes('<script src="./lbank-feed.js"></script>')) {
   throw new Error("Expected the classic LBank feed script before the module entry point.");
 }
 for (const file of [{ name: "app.js", source: app }, ...moduleFiles]) {
