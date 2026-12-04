@@ -8,8 +8,9 @@
     "start": "electron .",
     "test:web": "node web/check.js && node web/lbank-feed.test.js",
     "prepare:web": "node web/update-lbank-symbols.cjs",
-    "build:win": "npm run prepare:web && npm run test:web && electron-builder --win nsis portable --x64",
-    "postinstall": "electron-builder install-app-deps"
+    "build:win": "npm run prepare:web && npm run test:web && npm run test:desktop && electron-builder --win nsis portable --x64",
+    "postinstall": "electron-builder install-app-deps",
+    "test:desktop": "node electron/check.cjs"
   },
   "devDependencies": {
     "electron": "^39.2.7",
@@ -34,11 +35,15 @@
       "target": [
         {
           "target": "nsis",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         },
         {
           "target": "portable",
-          "arch": ["x64"]
+          "arch": [
+            "x64"
+          ]
         }
       ],
       "artifactName": "${productName}-${version}-${arch}-${target}.${ext}"
