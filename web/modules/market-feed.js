@@ -52,11 +52,45 @@ export function createMarketFeed(deps) {
    return {symbol,description:tick.description||meta.description||symbol,source:"BiQuote",feedSource:tick.source||meta.source||"MT5",price,priceText,priceKind:mid?"Mid Price":(bid>0&&ask>0?"Bid/Ask Mid":"Last Price"),currency:symbol.endsWith("USD")?"USD":"—",updatedAt,status:marketState==="closed"?"Closed":tick.stale?"Stale":"Live"};
   }).filter(Boolean);
  }
+ async function getCoinMarketCap(){
+  const response=await fetch("https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest?start=1&limit=5000&convert=USD",{headers:{"Accept":"application/json"}});
+  if(!response.ok)throw Error("CoinMarketCap HTTP "+response.status);
+  const payload=await response.json();
+  if(payload?.status?.error_code&&Number(payload.status.error_code)!==0)throw Error("CoinMarketCap API: "+String(payload.status.error_message||payload.status.error_code));
+  const rows=Array.isArray(payload.data)?payload.data:[];
+  if(!rows.length)throw Error("CoinMarketCap داده‌ای برنگرداند");
+  const bySymbol=new Map(),duplicates=new Set();
+  rows.forEach(asset=>{
+   const symbol=String(asset.symbol||"").trim().toUpperCase();
+   if(!symbol)return;
+   if(bySymbol.has(symbol)){bySymbol.delete(symbol);duplicates.add(symbol);return}
+   if(duplicates.has(symbol))return;
+   const quote=asset.quote?.USD||{};
+   const one=Number(quote.percent_change_1h),day=Number(quote.percent_change_24h);
+   bySymbol.set(symbol,{change1hPct:Number.isFinite(one)?one:null,change24hPct:Number.isFinite(day)?day:null,updatedAt:quote.last_updated||asset.last_updated||null,cmcId:asset.id});
+  });
+  const result=new Map();
+  const knownPairs=[...new Set([...(S.lbankSymbols||[]),...S.quotes.filter(item=>String(item.source||"").toLowerCase().includes("lbank")).map(item=>item.symbol)])];
+  knownPairs.forEach(pair=>{
+   const symbol=String(pair).toUpperCase().replace(/USDT$/,"");
+   const value=bySymbol.get(symbol);
+   if(value)result.set(String(pair).toUpperCase(),value);
+  });
+  if(!result.size)throw Error("CoinMarketCap هیچ نماد یکتای قابل تطبیقی با فهرست LBank پیدا نکرد");
+  return result;
+ }
+ let cmcCache={data:null,expiresAt:0,promise:null};
+ async function getCoinMarketCapCached(){
+  if(cmcCache.data&&Date.now()<cmcCache.expiresAt)return cmcCache.data;
+  if(cmcCache.promise)return cmcCache.promise;
+  cmcCache.promise=getCoinMarketCap().then(data=>{cmcCache={data,expiresAt:Date.now()+5*60*1000,promise:null};return data}).catch(error=>{cmcCache.promise=null;throw error});
+  return cmcCache.promise;
+ }
  async function refresh(){
   if(S.busy)return;
   S.busy=true;
   try{
-   const [lbankResult,biquoteResult]=await Promise.allSettled([getLbank(),getBiQuote()]);
+   const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);
    const cache=new Map(S.quotes.map(q=>[q.source+"|"+norm(q.symbol),q]));
    if(lbankResult.status==="fulfilled"){
     lbankResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
@@ -64,6 +98,14 @@ export function createMarketFeed(deps) {
     S.lbankFailures++;
     S.lbankError=lbankResult.reason?.message||"دریافت قیمت از LBank ناموفق بود";
     console.error("LBank price refresh failed:",lbankResult.reason);
+   }
+   if(cmcResult.status==="fulfilled"){
+    cmcResult.value.forEach((change,symbol)=>{
+     const key="LBank Perpetual|"+norm(symbol),existing=cache.get(key);
+     if(existing)cache.set(key,{...existing,...change,changeSource:"CoinMarketCap",changeUpdatedAt:change.updatedAt||now()});
+    });
+   }else{
+    console.error("CoinMarketCap percentage refresh failed:",cmcResult.reason);
    }
    if(biquoteResult.status==="fulfilled"){
     biquoteResult.value.forEach(q=>{
@@ -86,8 +128,9 @@ export function createMarketFeed(deps) {
     :"LBank ✕ ("+S.lbankError+")";
    const biquoteText=biquoteResult.status==="fulfilled"
     ?"BiQuote ✓ ("+biquoteResult.value.length+" نماد)"
-    :"BiQuote ✕";
-   $("status").textContent=lbankText+" · "+biquoteText;
+    :"BiQuote ✕ ("+(biquoteResult.reason?.message||"خطای نامشخص")+")";
+   const cmcText=cmcResult.status==="fulfilled"?"CoinMarketCap ✓ ("+cmcResult.value.size+" نماد)":"CoinMarketCap ✕ ("+(cmcResult.reason?.message||"خطای نامشخص")+")";
+   $("status").textContent=lbankText+" · "+biquoteText+" · "+cmcText;
   }catch(error){
    console.error("Price refresh failed:",error);
    $("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد: "+(error.message||error);
@@ -96,5 +139,5 @@ export function createMarketFeed(deps) {
    scheduleRefresh();
   }
  }
- return { lbankRequest, getLbank, getBiQuote, refresh, scheduleRefresh, effectiveRefreshMs };
+ return { lbankRequest, getLbank, getBiQuote, getCoinMarketCap, refresh, scheduleRefresh, effectiveRefreshMs };
 }

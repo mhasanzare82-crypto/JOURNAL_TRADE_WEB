@@ -31,7 +31,7 @@ for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
-  "localStorage", "getLbank", "getBiQuote", "lbankRequest",
+  "localStorage", "getLbank", "getBiQuote", "getCoinMarketCap", "lbankRequest",
   "GOLDUSDT", "item.c", "item.m",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "/api/v3/market/tickers-full", 'category: "linear"',
@@ -47,8 +47,17 @@ if (feed.includes("wss://") || feed.includes("WebSocket") ||
 if (!feed.includes('request(TICKERS_PATH, { category: "linear" }, config)')) {
   throw new Error("LBank must request all linear tickers in one API call.");
 }
-if (!all.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
+if (!all.includes("Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()])")) {
   throw new Error("LBank and BiQuote must refresh independently.");
+}
+for (const required of [
+  'const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);',
+  'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
+  'percent_change_1h', 'percent_change_24h', 'duplicates.add(symbol)',
+  '5*60*1000', 'changeSource:"CoinMarketCap"',
+  'replace(/USDT$/,"")'
+]) {
+ if (!all.includes(required)) throw new Error("CoinMarketCap integration is incomplete: " + required);
 }
 if (all.includes("getBybit") || all.includes("bybit.com") || all.includes("Bybit Perpetual")) {
   throw new Error("Bybit integration must not be added.");
@@ -282,8 +291,12 @@ for (const required of [
   }
 }
 const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
-for (const marker of ['data-market-sort="symbol"','data-market-sort="change1h"','data-market-sort="change4h"','data-market-sort="change24h"','data-market-sort="description"','data-market-sort="source"','data-market-sort="price"','change24hPct','oneHourReference','fourHourReference','MAX_CHANGE_CONCURRENCY=3','CHANGE_CACHE_MS=300000']) {
-  if (!all.includes(marker)) throw new Error("Market percentage/sorting feature is missing: " + marker);
+if (!marketRenderer.includes('function valueForSort(item,key)') || !marketRenderer.includes('change1hPct') || !marketRenderer.includes('change24hPct')) throw new Error('Market sorting must read the available CMC percentage fields.');
+for (const marker of ['data-market-sort="symbol"','data-market-sort="change1h"','data-market-sort="change24h"','data-market-sort="description"','data-market-sort="source"','data-market-sort="price"','change1hPct','change24hPct','CoinMarketCap','/public-api/v3/cryptocurrency/listings/latest','limit=5000','5*60*1000']) {
+  if (!all.includes(marker)) throw new Error("CoinMarketCap percentage/sorting feature is missing: " + marker);
+}
+if (all.includes('data-market-sort="change4h"') || all.includes('fourHourReference') || all.includes('market-sort.*change4h')) {
+  throw new Error("Four-hour market change must remain excluded from the design.");
 }
 
 if (!marketRenderer.includes('sortedRows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
@@ -294,5 +307,14 @@ if (!/ensureMarketCategoryState\(\);\s*S\.goals=Object\.assign\(S\.goals,x\.goal
 }
 if (!all.includes('bindMarketCategories();$("runMarketDiagnostics").onclick=runMarketDiagnostics')) {
   throw new Error("Market category controls must be initialized.");
+}
+if (marketSection.includes('data-market-sort="change4h"') || !marketSection.includes('data-market-sort="change1h"') || !marketSection.includes('data-market-sort="change24h"')) {
+  throw new Error("Market table must expose only the 1-hour and 24-hour percentage columns.");
+}
+if (!marketSection.includes("منبع تغییرات / قیمت") || !marketRenderer.includes('changeSource:"CoinMarketCap"') && !all.includes('changeSource:"CoinMarketCap"')) {
+  throw new Error("CoinMarketCap change source must be explicit in market table data.");
+}
+if (!all.includes('const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);')) {
+  throw new Error("CoinMarketCap mapping must wait for the refreshed LBank symbol list.");
 }
 console.log("PASS: persistent custom market categories, per-symbol assignment, category filtering, rename/delete, and full market row rendering.");
