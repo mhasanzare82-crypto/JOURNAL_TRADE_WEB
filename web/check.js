@@ -3,6 +3,7 @@ const vm = require("node:vm");
 const { spawnSync } = require("node:child_process");
 const html = fs.readFileSync("web/index.html", "utf8");
 const feed = fs.readFileSync("web/lbank-feed.js", "utf8");
+const proxyConfig = fs.readFileSync("web/lbank-config.js", "utf8");
 const moduleFiles = fs.readdirSync("web/modules")
   .filter(name => name.endsWith(".js"))
   .sort()
@@ -11,6 +12,9 @@ const app = fs.readFileSync("web/app.js", "utf8");
 const styles = fs.readFileSync("web/styles.css", "utf8");
 if (!html.includes('<script type="module" src="./app.js"></script>')) {
   throw new Error("Expected the ES module application entry point.");
+}
+if (!html.includes('<script src="./lbank-config.js"></script>')) {
+  throw new Error("Expected the LBank proxy configuration script before the application.");
 }
 if (!html.includes('<script src="./lbank-feed.js"></script>')) {
   throw new Error("Expected the classic LBank feed script before the module entry point.");
