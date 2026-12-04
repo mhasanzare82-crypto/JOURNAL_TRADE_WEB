@@ -75,6 +75,7 @@ function readProgress() {
 function writeProgress(value) {
   try { localStorage.setItem(PROGRESS_KEY, JSON.stringify(value)); } catch {}
 }
+function localDateValue(timestamp) { const date = new Date(timestamp); return date.getFullYear() + "-" + String(date.getMonth() + 1).padStart(2, "0") + "-" + String(date.getDate()).padStart(2, "0"); }
 function formatDate(timestamp) {
   return new Date(timestamp).toLocaleString("fa-IR", { dateStyle: "short", timeStyle: "medium" });
 }
@@ -146,7 +147,7 @@ export function createLbankHistory({ $ }) {
         body: JSON.stringify({
           path: KLINE_PATH,
           params: {
-            category: "linear", symbol: "GOLDUSDT", interval: "1m",
+            category: "linear", symbol: "GOLDUSDT", interval: "1m", type: "mark",
             startTime: windowRange.startTime, endTime: windowRange.endTime,
             limit: windowRange.limit
           }
@@ -182,6 +183,8 @@ export function createLbankHistory({ $ }) {
     if (el("lbankHistoryProgressBar")) el("lbankHistoryProgressBar").style.width = percent + "%";
     setText("lbankHistoryDownloaded", Number(p.downloaded || 0).toLocaleString("fa-IR"));
     setText("lbankHistoryRange", formatDate(p.startMs) + " تا " + formatDate(p.endMs));
+    if (el("lbankHistoryStart")) el("lbankHistoryStart").value = localDateValue(p.startMs);
+    if (el("lbankHistoryEnd")) el("lbankHistoryEnd").value = localDateValue(p.endMs);
   }
 
   async function renderTable() {
@@ -305,11 +308,11 @@ export function createLbankHistory({ $ }) {
 
   async function init() {
     const today = new Date();
-    const end = today.toISOString().slice(0,10);
+    const end = localDateValue(today.getTime());
     const startDate = new Date(today.getTime());
-    startDate.setUTCFullYear(startDate.getUTCFullYear() - 1);
+    startDate.setFullYear(startDate.getFullYear() - 1);
     if (el("lbankHistoryStart") && !el("lbankHistoryStart").value) {
-      el("lbankHistoryStart").value = startDate.toISOString().slice(0,10);
+      el("lbankHistoryStart").value = localDateValue(startDate.getTime());
     }
     if (el("lbankHistoryEnd") && !el("lbankHistoryEnd").value) el("lbankHistoryEnd").value = end;
     try { await ensureDb(); await refreshSummary(); }
