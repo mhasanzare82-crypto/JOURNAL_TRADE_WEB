@@ -60,6 +60,21 @@ for (const id of ['sOpen', 'sClosed', 'sReal', 'sFloat']) {
   if (dashboardMarkup.split(escapedId).length - 1 !== 1) throw new Error('Dashboard trade metric must exist exactly once: ' + id);
 }
 if (!dashboardMarkup.includes('سود و زیان تحقق‌یافته') || !dashboardMarkup.includes('سود و زیان شناور')) throw new Error('Dashboard is missing realized or floating P/L.');
+if (!dashboardMarkup.includes('<h2>آمار حساب</h2>')) throw new Error('Dashboard account summary title is missing.');
+for (const id of ['sOpenPnl', 'sClosedPnl', 'sTotalPnl']) {
+  const escapedId = 'id="' + id + '"';
+  if (dashboardMarkup.split(escapedId).length - 1 !== 1) throw new Error('Dashboard account P/L metric must exist exactly once: ' + id);
+}
+for (const label of ['سود و زیان معاملات باز', 'سود و زیان معاملات بسته', 'سود و زیان کل']) {
+  if (!dashboardMarkup.includes(label)) throw new Error('Dashboard account summary is missing: ' + label);
+}
+if (!html.includes('total=f+r') || !html.includes('openNet(t)') || !html.includes('num(t.netRealizedPnl)')) {
+  throw new Error('Account P/L metrics must be calculated from actual open and closed trades.');
+}
+if (!html.includes('.trade-profit-metrics{grid-template-columns:repeat(3,minmax(0,1fr))')) {
+  throw new Error('Account P/L metrics must use a three-column desktop row.');
+}
+
 if (!html.includes('.dashboard-layout{grid-template-columns:1fr}')) throw new Error('Dashboard panels must stack responsively on smaller screens.');
 if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
 if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
