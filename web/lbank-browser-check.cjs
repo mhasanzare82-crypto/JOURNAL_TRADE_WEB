@@ -29,7 +29,7 @@ async function main() {
   try {
     page = await browser.newPage();
     page.on("console", message => {
-      if (message.type() === "error") console.error("Browser console:", message.text());
+      console.log("Browser console [" + message.type() + "]:", message.text());
     });
     await page.goto("http://127.0.0.1:4173/lbank-probe.html");
     const result = await page.evaluate(async () => {
@@ -83,6 +83,7 @@ async function main() {
           ws.onerror = finish;
         } catch (_) { finish(); }
       });
+      window.__singleTopicProbe = singleTopicProbe;
       console.log("LBank single-topic full-symbol probe: " + JSON.stringify(singleTopicProbe));
       await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 30000 });
       const expectedTopicCount = Math.ceil(symbols.length / 30);
@@ -125,10 +126,11 @@ async function main() {
     await page.evaluate(() => window.LBankFeed.close());
   } catch (error) {
     try {
-      const diagnostics = await page.evaluate(() =>
-        window.LBankFeed && window.LBankFeed.getDiagnostics
-          ? window.LBankFeed.getDiagnostics() : null
-      );
+      const diagnostics = await page.evaluate(() => ({
+        feed: window.LBankFeed && window.LBankFeed.getDiagnostics
+          ? window.LBankFeed.getDiagnostics() : null,
+        singleTopicProbe: window.__singleTopicProbe || null
+      }));
       console.error("LBank WebSocket diagnostics at failure: " + JSON.stringify(diagnostics));
     } catch (_) {}
     throw error;
