@@ -100,7 +100,7 @@ for (const label of [
   if (!dashboardMarkup.includes(label)) throw new Error('Account performance label is missing: ' + label);
 }
 for (const formula of [
-  'S.settings.accountInitialBalance', 'const total=f+r',
+  'S.settings.accountInitialBalance', 'total=f+r',
   'pct=v=>initial>0?fmt(v/initial*100,2)', 'num(t.margin)>0',
   'num(t.netRealizedPnl)/num(t.margin)*100',
   'Math.abs(num(t.netRealizedPnl))/num(t.margin)*100',
