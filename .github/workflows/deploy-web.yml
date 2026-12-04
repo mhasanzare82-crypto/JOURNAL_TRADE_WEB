@@ -4,6 +4,7 @@ on:
     branches: [ main ]
     paths:
       - 'web/**'
+      - 'worker/**'
       - '.github/workflows/deploy-web.yml'
   push:
     branches: [ main ]
@@ -32,6 +33,10 @@ jobs:
           node-version: 22
       - name: Fetch active LBank linear futures symbol list (server-side CI only)
         run: node web/update-lbank-symbols.cjs
+      - name: Test LBank Cloudflare Worker
+        run: node worker/test.mjs
+      - name: Test LBank historical candle pagination
+        run: node --experimental-default-type=module web/lbank-history.test.mjs
       - name: Validate web application JavaScript
         run: node web/check.js
       - name: Test LBank all-linear-tickers REST parser and chart request
