@@ -51,6 +51,16 @@ const manifest = JSON.parse(fs.readFileSync("web/lbank-symbols.json", "utf8"));
 if (!Array.isArray(manifest.symbols) || manifest.symbols.length <= 2 || !manifest.symbols.includes("GOLDUSDT")) {
   throw new Error("Generated LBank active futures symbol manifest is invalid.");
 }
+const dashboardStart = html.indexOf('<section id="dashboard"');
+const marketStart = html.indexOf('<section id="marketPrices"', dashboardStart);
+const dashboardMarkup = html.slice(dashboardStart, marketStart);
+if (!dashboardMarkup.includes('class="dashboard-layout"') || !dashboardMarkup.includes('class="panel goals-panel"') || !dashboardMarkup.includes('class="panel trades-summary"')) throw new Error('Dashboard goals and trades panels are not laid out together.');
+for (const id of ['sOpen', 'sClosed', 'sReal', 'sFloat']) {
+  const escapedId = 'id="' + id + '"';
+  if (dashboardMarkup.split(escapedId).length - 1 !== 1) throw new Error('Dashboard trade metric must exist exactly once: ' + id);
+}
+if (!dashboardMarkup.includes('سود و زیان تحقق‌یافته') || !dashboardMarkup.includes('سود و زیان شناور')) throw new Error('Dashboard is missing realized or floating P/L.');
+if (!html.includes('.dashboard-layout{grid-template-columns:1fr}')) throw new Error('Dashboard panels must stack responsively on smaller screens.');
 if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
 if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
   throw new Error("Header must show only the manual refresh button, without exchange/source status text.");
