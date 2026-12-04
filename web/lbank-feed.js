@@ -4,6 +4,7 @@
   // Public V3 futures WebSocket. The browser connects directly to LBank.
   const WS_URL = "wss://openapi.lbank.com/wss/openapi/public";
   const DEFAULT_PAIRS = ["GOLDUSDT", "SILVERUSDT"];
+  const MAX_PAIRS_PER_TOPIC = 30;
   const DEFAULT_TIMEOUT_MS = 15000;
   const quotesBySymbol = new Map();
   const diagnostics = {
@@ -70,7 +71,37 @@
   function normalizePairs(value) {
     const pairs = Array.isArray(value) && value.length ? value : DEFAULT_PAIRS;
     return Array.from(new Set(pairs.map(pair => String(pair || "").trim().toUpperCase())
-      .filter(pair => /^[A-Z0-9]+USDT$/.test(pair)))).slice(0, 30);
+      .filter(pair => /^[A-Z0-9]+USDT$/.test(pair))));
+  }
+
+  function rowsFromPayload(payload) {
+    const data = payload && payload.data;
+    if (Array.isArray(data)) return data;
+    if (data && Array.isArray(data.list)) return data.list;
+    if (payload && Array.isArray(payload.list)) return payload.list;
+    return [];
+  }
+
+  async function getLinearUsdtSymbols(options) {
+    const payload = await request("/api/v3/market/symbols", { category: "linear" }, options);
+    const rows = rowsFromPayload(payload);
+    const symbols = rows.filter(item => {
+      if (!item || !item.symbol) return false;
+      const symbol = String(item.symbol).trim().toUpperCase();
+      const status = String(item.status || "online").toLowerCase();
+      const stateOk = item.state === undefined || Number(item.state) === 1;
+      const quoteOk = !item.quoteCoin || String(item.quoteCoin).toUpperCase() === "USDT";
+      return /^[A-Z0-9]+USDT$/.test(symbol) && status === "online" && stateOk && quoteOk;
+    }).map(item => String(item.symbol).trim().toUpperCase());
+    return Array.from(new Set(symbols)).sort();
+  }
+
+  function chunkPairs(pairs) {
+    const chunks = [];
+    for (let i = 0; i < pairs.length; i += MAX_PAIRS_PER_TOPIC) {
+      chunks.push(pairs.slice(i, i + MAX_PAIRS_PER_TOPIC));
+    }
+    return chunks;
   }
 
   function clearPing() {
@@ -81,15 +112,16 @@
   }
 
   function sendSubscription(ws, pairs, now) {
+    const topics = chunkPairs(pairs).map(group => ({
+      t: "tick",
+      ch: "linear",
+      p: { pairs: group }
+    }));
     ws.send(JSON.stringify({
       op: "sub",
       ts: now(),
       tid: "journal-tick-" + Math.random().toString(36).slice(2, 14),
-      tps: [{
-        t: "tick",
-        ch: "linear",
-        p: { pairs }
-      }]
+      tps: topics
     }));
   }
 
@@ -210,7 +242,10 @@
 
   async function fetchAll(options) {
     const config = options || {};
-    const pairs = normalizePairs(config.pairs);
+    const pairs = Array.isArray(config.pairs) && config.pairs.length
+      ? normalizePairs(config.pairs)
+      : await getLinearUsdtSymbols(config);
+    if (!pairs.length) throw new Error("فهرست نمادهای فعال USDT فیوچرز از LBank خالی است.");
     const cached = Array.from(quotesBySymbol.values())
       .filter(row => pairs.includes(row.symbol));
     if (socket && socket.readyState === 1 && cached.length) return cached;
@@ -273,6 +308,7 @@
 
   root.LBankFeed = Object.freeze({
     request,
+    getLinearUsdtSymbols,
     resetDiagnostics,
     getDiagnostics,
     fetchAll,
