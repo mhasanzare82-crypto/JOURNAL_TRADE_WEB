@@ -268,7 +268,7 @@ for (const required of [
   'id="newMarketCategoryName"', 'id="newMarketCategoryColor"',
   'id="addMarketCategory"', 'id="marketCategoryList"',
   'id="marketCategoryFilter"', 'data-market-symbol=',
-  'function ensureMarketCategoryState()', 'function renderMarketCategoryManager()',
+  'export function ensureMarketCategoryState(S,norm)', 'function renderMarketCategoryManager()',
   'function bindMarketCategories()', 'S.settings.marketCategories',
   'state.assignments[norm(item.symbol)]', 'persist();renderMarketCategoryManager();renderQuotes()',
   'fmtAssetValue(item.price,item.symbol)', 'data-market-category-action=',
@@ -282,7 +282,7 @@ const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js"
 if (!marketRenderer.includes('rows.map(item=>') || marketRenderer.includes('rows.slice(0,500)')) {
   throw new Error("Market category filtering must retain every matching quote row.");
 }
-if (!all.includes('ensureMarketCategoryState();S.goals=Object.assign(S.goals,x.goals||{})')) {
+if (!/ensureMarketCategoryState\(\);\s*S\.goals=Object\.assign\(S\.goals,x\.goals\|\|\{\}\)/.test(all)) {
   throw new Error("Market category assignments must be normalized and restored when saved app data loads.");
 }
 if (!all.includes('bindMarketCategories();$("runMarketDiagnostics").onclick=runMarketDiagnostics')) {
