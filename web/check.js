@@ -229,6 +229,17 @@ if (cabinPosition < 0 || settingsPosition < 0 || cabinPosition > settingsPositio
 console.log("PASS: empty Trading Cabin tab and page navigation.");
 
 
+const numberDisplaySource = fs.readFileSync("web/modules/number-display.js", "utf8");
+for (const required of ["createNumberDisplay", "MutationObserver", "CanvasRenderingContext2D", "persianDigits", "input[data-persian-numeric]"]) {
+  if (!numberDisplaySource.includes(required)) throw new Error("Persian digit display engine is missing: " + required);
+}
+for (const required of ['id="settingPersianDigits"', 'نمایش اعداد به زبان فارسی', 'فعال‌سازی رقم‌های فارسی در سراسر برنامه']) {
+  if (!html.includes(required)) throw new Error("Persian digit display setting is missing: " + required);
+}
+if (!app.includes('numberDisplay.install()') || !app.includes('displayLocale=()=>S.settings.persianDigits?"fa-IR":"en-US"') ||
+    !settings.includes('numberDisplay.refresh()') || !core.includes('asciiDigits')) {
+  throw new Error("Persian digit display must initialize, persist, format values, and parse Persian numeric input.");
+}
 const settingsStart = html.indexOf('<section id="settings"');
 const settingsMarkup = html.slice(settingsStart, html.indexOf('<section id="detail"', settingsStart));
 const settingsPanel = settingsMarkup.indexOf('<h2>تنظیمات</h2>');
