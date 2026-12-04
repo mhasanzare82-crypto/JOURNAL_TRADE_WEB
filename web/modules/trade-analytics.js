@@ -26,7 +26,7 @@ function report(){const from=$("from").value,to=$("to").value,rows=S.trades.filt
   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr);canvas.style.width="100%";canvas.style.height="100%";
   const ctx=canvas.getContext("2d");ctx.scale(dpr,dpr);ctx.clearRect(0,0,width,height);
   const pad={left:58,right:18,top:18,bottom:48},cw=width-pad.left-pad.right,ch=height-pad.top-pad.bottom;
-  ctx.font="11px Tahoma";ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#91a2ba";ctx.strokeStyle="#263750";ctx.lineWidth=1;
+  const rootStyle=getComputedStyle(document.documentElement),fontEnglishNumbers=rootStyle.getPropertyValue("--font-english-numbers").trim()||"Arial",fontPersianNumbers=rootStyle.getPropertyValue("--font-persian-numbers").trim()||"Tahoma",fontPersianText=rootStyle.getPropertyValue("--font-persian-text").trim()||"Tahoma";ctx.font="11px "+fontEnglishNumbers;ctx.textAlign="right";ctx.textBaseline="middle";ctx.fillStyle="#91a2ba";ctx.strokeStyle="#263750";ctx.lineWidth=1;
   if(!rows.length){$("performanceChartMessage").textContent="در بازه انتخاب‌شده معامله بسته‌شده‌ای با مارجین معتبر وجود ندارد.";ctx.textAlign="center";ctx.fillText("داده‌ای برای نمایش وجود ندارد",width/2,height/2);return}
   const values=rows.map(x=>x.value),min=Math.min(0,...values),max=Math.max(0,...values),span=max-min||1,extra=span*.12,low=min-extra,high=max+extra;
   const y=v=>pad.top+(high-v)/(high-low)*ch,x=i=>pad.left+(rows.length===1?cw/2:i*cw/(rows.length-1));
@@ -36,8 +36,8 @@ function report(){const from=$("from").value,to=$("to").value,rows=S.trades.filt
   rows.forEach((row,i)=>{ctx.beginPath();ctx.arc(x(i),y(row.value),3.5,0,Math.PI*2);ctx.fillStyle=row.value>0?"#16c784":row.value<0?"#ea5b68":"#91a2ba";ctx.fill()});
   ctx.textAlign="center";ctx.textBaseline="top";ctx.fillStyle="#91a2ba";
   const labels=[rows[0],rows[Math.floor((rows.length-1)/2)],rows[rows.length-1]];
-  labels.forEach((row,i)=>{const xx=rows.length===1?x(0):[x(0),x(Math.floor((rows.length-1)/2)),x(rows.length-1)][i];ctx.fillText(row.date.toLocaleDateString("fa-IR"),xx,height-pad.bottom+12)});
-  ctx.save();ctx.translate(14,pad.top+ch/2);ctx.rotate(-Math.PI/2);ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#fff";ctx.fillText("درصد سود و زیان",0,0);ctx.restore();
+  ctx.font="11px "+fontPersianNumbers;labels.forEach((row,i)=>{const xx=rows.length===1?x(0):[x(0),x(Math.floor((rows.length-1)/2)),x(rows.length-1)][i];ctx.fillText(row.date.toLocaleDateString("fa-IR"),xx,height-pad.bottom+12)});
+  ctx.save();ctx.font="11px "+fontPersianText;ctx.translate(14,pad.top+ch/2);ctx.rotate(-Math.PI/2);ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillStyle="#fff";ctx.fillText("درصد سود و زیان",0,0);ctx.restore();
   $("performanceChartMessage").textContent=fmtValue(rows.length,0)+" معامله در بازه انتخاب‌شده · محور افقی: زمان بسته‌شدن معامله · محور عمودی: بازده هر معامله نسبت به مارجین";
  }
  return { report, renderPerformanceCalendar, movePerformanceMonth, performanceTradePercent, renderPerformanceChart };
