@@ -36,8 +36,16 @@ jobs:
         run: node web/check.js
       - name: Test LBank all-linear-tickers REST parser and chart request
         run: node web/lbank-feed.test.js
-      - name: Verify static entry point
-        run: test -s web/index.html
+      - name: Build standalone file:// edition
+        run: |
+          npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
+          node web/build-standalone.cjs
+          node --check <(sed -n '/<script>/,/<\\/script>/p' dist/Journal-Trade-Standalone.html | sed '1d;$d')
+      - name: Verify static entry point and standalone output
+        run: |
+          test -s web/index.html
+          test -s dist/Journal-Trade-Standalone.html
+          ! grep -qi 'type="module"' dist/Journal-Trade-Standalone.html
 
   preview-artifact:
     if: github.event_name == 'pull_request'
@@ -52,13 +60,21 @@ jobs:
           node-version: 22
       - name: Fetch active LBank linear futures symbol list for preview
         run: node web/update-lbank-symbols.cjs
-      - name: Verify preview directory
-        run: test -s web/index.html
-      - name: Upload testable web application
+      - name: Build standalone file:// edition
+        run: |
+          npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
+          node web/build-standalone.cjs
+      - name: Verify preview outputs
+        run: |
+          test -s web/index.html
+          test -s dist/Journal-Trade-Standalone.html
+      - name: Upload testable web application and standalone edition
         uses: actions/upload-artifact@v4
         with:
           name: journal-trade-preview-pr-${{ github.event.pull_request.number }}
-          path: web/
+          path: |
+            web/
+            dist/Journal-Trade-Standalone.html
           if-no-files-found: error
           retention-days: 7
 
@@ -78,14 +94,27 @@ jobs:
           node-version: 22
       - name: Fetch active LBank linear futures symbol list for deployment
         run: node web/update-lbank-symbols.cjs
-      - name: Verify deployment directory
-        run: test -s web/index.html
+      - name: Build standalone file:// edition
+        run: |
+          npx --yes esbuild@0.25.0 web/app.js --bundle --format=iife --target=es2020 --outfile=web/.standalone-app.js
+          node web/build-standalone.cjs
+      - name: Verify deployment and standalone outputs
+        run: |
+          test -s web/index.html
+          test -s dist/Journal-Trade-Standalone.html
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload web application
         uses: actions/upload-pages-artifact@v3
         with:
           path: web
+      - name: Upload standalone downloadable edition
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-trade-standalone
+          path: dist/Journal-Trade-Standalone.html
+          if-no-files-found: error
+          retention-days: 30
 
   deploy:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
