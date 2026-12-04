@@ -39,12 +39,7 @@ function quote(symbol){return S.quotes.filter(q=>norm(q.symbol)===norm(symbol)&&
 function fresh(q){return !!q&&Date.now()-new Date(q.updatedAt).getTime()<=30000}
 function effectiveRefreshMs(){const seconds=num(S.settings.interval);return (Number.isInteger(seconds)&&seconds>=1&&seconds<=3600?seconds:5)*1000}
 function scheduleRefresh(){if(S.timer)clearTimeout(S.timer);S.timer=setTimeout(refresh,effectiveRefreshMs())}
-function gross(t,p){return (p-num(t.entryPrice))*num(t.quantity)*dir(t.side)}
-function fees(t){return num(t.entryFee)+num(t.exitFee)+num(t.fundingFees)}
-function openNet(t){return gross(t,num(t.currentPrice))-fees(t)}
-function risk(t,p=num(t.entryPrice)){const x=num(t.stopLossPrice);if(!x||!p)return null;return (t.side==="فروش"?x>p:x<p)?Math.abs(x-p)*num(t.quantity):null}
-function reward(t,p=num(t.entryPrice)){const x=num(t.takeProfitPrice);if(!x||!p)return null;return (t.side==="فروش"?x<p:x>p)?Math.abs(x-p)*num(t.quantity):null}
-function ratio(t,p=num(t.entryPrice)){const a=risk(t,p),b=reward(t,p);return a>0&&b!==null?b/a:null}
+
 function payload(x){if(Array.isArray(x))return x;for(const k of ["items","data","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(x?.symbol)return [x];return x&&typeof x==="object"?Object.values(x).filter(y=>y&&typeof y==="object"&&y.symbol):[]}
 function biquoteRows(x){if(Array.isArray(x))return x;for(const k of ["items","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(Array.isArray(x?.data))return x.data;const source=x?.data&&typeof x.data==="object"?x.data:x;if(source&&typeof source==="object"){if(source.symbol)return [source];return Object.entries(source).filter(([,v])=>v&&typeof v==="object").map(([key,value])=>({...value,symbol:value.symbol||value.name||key}))}return []}
 function lbankList(response){
