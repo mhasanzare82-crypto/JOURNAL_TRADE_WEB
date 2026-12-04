@@ -75,6 +75,44 @@ if (!html.includes('.trade-profit-metrics{grid-template-columns:repeat(3,minmax(
   throw new Error('Account P/L metrics must use a three-column desktop row.');
 }
 
+if (!dashboardMarkup.includes('<h3>عملکرد حساب</h3>')) throw new Error('Account performance section is missing.');
+const accountMetricIds = [
+  'accountInitialBalance', 'accountCurrentBalance', 'accountTotalPnl',
+  'accountTotalPnlPct', 'accountGrossProfit', 'accountGrossProfitPct',
+  'accountGrossLoss', 'accountGrossLossPct', 'accountTradeCount',
+  'accountWinCount', 'accountLossCount', 'accountAvgWin', 'accountAvgLoss',
+  'accountAvgWinMarginPct', 'accountAvgLossMarginPct', 'accountAvgRR'
+];
+for (const id of accountMetricIds) {
+  const marker = 'id="' + id + '"';
+  if (dashboardMarkup.split(marker).length - 1 !== 1) {
+    throw new Error('Account performance metric must exist exactly once: ' + id);
+  }
+}
+for (const label of [
+  'بالانس اولیه ($)', 'بالانس فعلی ($)', 'عملکرد کل دلاری ($)',
+  'عملکرد کل درصدی', 'کل سود ($)', 'کل سود (%)', 'کل ضرر ($)',
+  'کل ضرر (%)', 'تعداد معاملات', 'تعداد معاملات سودده',
+  'تعداد معاملات ضررده', 'میانگین سود هر معامله ($)',
+  'میانگین ضرر هر معامله ($)', 'میانگین سود نسبت به مارجین (%)',
+  'میانگین ضرر نسبت به مارجین (%)', 'میانگین R/R کل معاملات'
+]) {
+  if (!dashboardMarkup.includes(label)) throw new Error('Account performance label is missing: ' + label);
+}
+for (const formula of [
+  'S.settings.accountInitialBalance', 'const total=f+r',
+  'initial>0?fmt(total/initial*100,2)', 'num(t.margin)>0',
+  'num(t.netRealizedPnl)/num(t.margin)*100',
+  'Math.abs(num(t.netRealizedPnl))/num(t.margin)*100',
+  'rrValues=c.map(t=>ratio(t))'
+]) {
+  if (!html.includes(formula)) throw new Error('Account performance calculation is missing: ' + formula);
+}
+if (!html.includes('accountInitialBalance")].onchange') &&
+    !html.includes('accountInitialBalance").onchange')) {
+  throw new Error('Initial account balance must be editable and persisted.');
+}
+
 if (!html.includes('.dashboard-layout{grid-template-columns:1fr}')) throw new Error('Dashboard panels must stack responsively on smaller screens.');
 if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
 if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
