@@ -35,15 +35,25 @@ async function main() {
     const result = await page.evaluate(async () => {
       const symbols = await window.LBankFeed.getLinearUsdtSymbols();
       await window.LBankFeed.fetchAll({ pairs: symbols, timeoutMs: 30000 });
+      const expectedTopicCount = Math.ceil(symbols.length / 30);
       const deadline = Date.now() + 25000;
-      while (Date.now() < deadline && !(window.LBankFeed.getDiagnostics().tickerCounts.GOLDUSDT > 0)) {
+      while (Date.now() < deadline) {
+        const diagnostics = window.LBankFeed.getDiagnostics();
+        if (diagnostics.subscriptionTopicsSent === expectedTopicCount &&
+            diagnostics.subscriptionAckCount >= expectedTopicCount &&
+            diagnostics.tickerCounts.GOLDUSDT > 0) break;
         await new Promise(resolve => setTimeout(resolve, 250));
       }
       const quotes = await window.LBankFeed.fetchAll({ pairs: symbols });
-      const pricedSymbols = quotes.filter(item => Number(item.price) > 0).map(item => item.symbol);
+      const diagnostics = window.LBankFeed.getDiagnostics();
+      const pricedSymbols = Object.keys(diagnostics.tickerCounts);
       return {
         activeSymbolCount: symbols.length,
-        subscribedSymbolCount: window.LBankFeed.getDiagnostics().subscribedPairs.length,
+        subscribedSymbolCount: diagnostics.subscribedPairs.length,
+        subscriptionSocketCount: diagnostics.subscriptionMessagesSent,
+        subscriptionTopicCount: diagnostics.subscriptionTopicsSent,
+        subscriptionAckCount: diagnostics.subscriptionAckCount,
+        subscriptionErrorCount: diagnostics.subscriptionErrorCount,
         pricedSymbolCount: pricedSymbols.length,
         missingPriceCount: symbols.length - pricedSymbols.length,
         missingPriceSample: symbols.filter(symbol => !pricedSymbols.includes(symbol)).slice(0, 15),
@@ -53,10 +63,13 @@ async function main() {
       };
     });
     if (!result.quote || !(Number(result.quote.price) > 0) || result.activeSymbolCount <= 2 ||
-        result.subscribedSymbolCount !== result.activeSymbolCount) {
+        result.subscribedSymbolCount !== result.activeSymbolCount ||
+        result.subscriptionTopicCount !== Math.ceil(result.activeSymbolCount / 30) ||
+        result.subscriptionAckCount < result.subscriptionTopicCount ||
+        result.subscriptionErrorCount !== 0) {
       throw new Error("LBank did not subscribe to the full futures symbol list or return GOLDUSDT: " + JSON.stringify(result));
     }
-    console.log("PASS: Browser loaded the bundled LBank symbol list, subscribed all active futures symbols directly over WebSocket, and received GOLDUSDT. Current ticker coverage: " +
+    console.log("PASS: Browser loaded the bundled LBank symbol list, subscribed all active futures symbols across bounded WebSocket connections, received subscription acknowledgements, and received GOLDUSDT. Current ticker coverage: " +
       JSON.stringify(result));
     await page.evaluate(() => window.LBankFeed.close());
   } catch (error) {
