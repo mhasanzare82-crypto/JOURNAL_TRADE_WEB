@@ -39,6 +39,29 @@ jobs:
       - name: Verify static entry point
         run: test -s web/index.html
 
+  preview-artifact:
+    if: github.event_name == 'pull_request'
+    needs: validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch active LBank linear futures symbol list for preview
+        run: node web/update-lbank-symbols.cjs
+      - name: Verify preview directory
+        run: test -s web/index.html
+      - name: Upload testable web application
+        uses: actions/upload-artifact@v4
+        with:
+          name: journal-trade-preview-pr-${{ github.event.pull_request.number }}
+          path: web/
+          if-no-files-found: error
+          retention-days: 7
+
   upload:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     needs: validate
