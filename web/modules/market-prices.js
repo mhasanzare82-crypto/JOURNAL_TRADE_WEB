@@ -1,5 +1,5 @@
 export function createMarketPrices(deps) {
- const { $, S, norm, esc, fmtAssetValue, fresh, quoteAge, persist } = deps;
+ const { $, S, norm, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState } = deps;
  function marketCategoryState(){ensureMarketCategoryState();return S.settings.marketCategories}
  function marketCategoryOptions(symbol){
   const selected=marketCategoryState().assignments[norm(symbol)]||"";
