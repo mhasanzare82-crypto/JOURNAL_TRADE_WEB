@@ -29,6 +29,15 @@ export function createMarketPrices(deps) {
    button.textContent=button.textContent.replace(/ [↑↓↕]$/,"")+(active?(sortState.direction==="asc"?" ↑":" ↓"):" ↕");
   });
  }
+ function valueForSort(item,key){
+  if(key==="symbol")return String(item.symbol||"");
+  if(key==="description")return String(item.description||"");
+  if(key==="source")return String(item.changeSource?item.changeSource+" / ":"")+String(item.source||"");
+  if(key==="price")return numeric(item.price);
+  if(key==="change1h")return String(item.source||"").toLowerCase().includes("lbank")?numeric(item.change1hPct):null;
+  if(key==="change24h")return String(item.source||"").toLowerCase().includes("lbank")?numeric(item.change24hPct):null;
+  return null;
+ }
  function sortRows(rows){
   const direction=sortState.direction==="asc"?1:-1;
   return rows.sort((a,b)=>{
@@ -38,13 +47,6 @@ export function createMarketPrices(deps) {
    if(aMissing)return String(a.symbol).localeCompare(String(b.symbol))*1;
    const comparison=typeof av==="number"&&typeof bv==="number"?av-bv:String(av).localeCompare(String(bv),"fa",{numeric:true,sensitivity:"base"});
    return comparison*direction;
-  });
- }
- function renderSortHeaders(){
-  $("quotes").closest("table").querySelectorAll("[data-market-sort]").forEach(button=>{
-   const active=button.dataset.marketSort===sortState.key;
-   button.setAttribute("aria-sort",active?(sortState.direction==="asc"?"ascending":"descending"):"none");
-   button.textContent=button.textContent.replace(/ [↑↓↕]$/,"")+(active?(sortState.direction==="asc"?" ↑":" ↓"):" ↕");
   });
  }
  function renderQuotes(){
