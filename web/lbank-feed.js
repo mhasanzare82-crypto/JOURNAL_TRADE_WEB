@@ -96,7 +96,7 @@
     const fetchImpl = config.fetchImpl || root.fetch.bind(root);
     const timeoutMs = config.timeoutMs || DEFAULT_TIMEOUT_MS;
     const configuredProxy = config.proxyUrl || root.JOURNAL_LBANK_PROXY_URL || "";
-    const proxyBase = String(configuredProxy).trim().replace(/\\/+$/, "");
+    const proxyBase = String(configuredProxy).trim().replace(/\/+$/, "");
     if (!proxyBase) {
       throw new Error("آدرس Cloudflare Worker تنظیم نشده است؛ متغیر LBANK_PROXY_URL را در تنظیمات مخزن تعریف کنید.");
     }
