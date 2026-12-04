@@ -59,7 +59,7 @@ export function createMarketPrices(deps) {
   $("quotes").innerHTML=sortedRows.map(item=>{
    const isLbank=String(item.source||"").toLowerCase().includes("lbank");
    const oneHour=isLbank?numeric(item.change1hPct):null,dayChange=isLbank?numeric(item.change24hPct):null;
-   const sourceLabel=isLbank&& (oneHour!==null||dayChange!==null)?"CoinMarketCap / "+esc(item.source):esc(item.source);
+   const sourceLabel=isLbank&&item.changeSource?esc(item.changeSource)+" / "+esc(item.source):esc(item.source);
    return "<tr><td><b>"+esc(item.symbol)+"</b></td><td><select class='market-symbol-category' aria-label='دسته‌بندی "+esc(item.symbol)+"' data-market-symbol='"+esc(item.symbol)+"'>"+marketCategoryOptions(item.symbol)+"</select></td><td>"+percentCell(oneHour)+"</td><td>"+percentCell(dayChange)+"</td><td>"+esc(item.description)+"</td><td>"+sourceLabel+"</td><td class=num>"+fmtAssetValue(item.price,item.symbol)+"</td><td>"+esc(item.currency)+"</td><td><span class='pill "+(fresh(item)&&item.status==="Live"?"live":"stale")+"'>"+esc(item.status)+"</span></td><td class=small>"+quoteAge(item)+"</td></tr>";
   }).join("")||"<tr><td colspan=10 class=empty>موردی پیدا نشد</td></tr>";
   $("quotes").querySelectorAll("[data-market-symbol]").forEach(select=>select.onchange=()=>{
