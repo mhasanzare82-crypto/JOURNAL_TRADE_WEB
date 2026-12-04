@@ -34,7 +34,7 @@ async function lbankLoadSymbols(){
   lbankSymbols.sort((a,b)=>String(a.symbol).localeCompare(String(b.symbol)));
   lbankSymbolsLoaded=true;
   lbankRenderSymbols();
-  $("lbankChartStatus").textContent=lbankSymbols.length+" نماد فعال از LBank دریافت شد.";
+  $("lbankChartStatus").textContent=fmtValue(lbankSymbols.length,0)+" نماد فعال از LBank دریافت شد.";
  }catch(error){
   lbankSymbolsLoaded=false;
   $("lbankChartStatus").textContent="دریافت نمادها ناموفق بود: "+(error.message||error);
@@ -85,7 +85,7 @@ async function lbankLoadChart(){
   const rows=lbankRows(response);
   if(!rows.length)throw Error("پاسخ API فاقد کندل است");
   lbankDrawCandles(rows);
-  $("lbankChartStatus").textContent=rows.length+" کندل از API رسمی LBank · بازه "+interval+" · "+new Date().toLocaleTimeString("fa-IR");
+  $("lbankChartStatus").textContent=fmtValue(rows.length,0)+" کندل از API رسمی LBank · بازه "+interval+" · "+new Date().toLocaleTimeString("fa-IR");
  }catch(error){
   $("lbankChartStatus").textContent="دریافت نمودار ناموفق بود: "+(error.message||error);
   $("lbankChartCanvas").innerHTML="<div class='empty'>نمودار دریافت نشد. خطای بالا را بررسی کن.</div>";
