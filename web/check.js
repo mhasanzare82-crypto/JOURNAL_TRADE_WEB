@@ -21,6 +21,15 @@ for (const required of [
 ]) {
   if (!all.includes(required)) throw new Error("Missing required implementation marker: " + required);
 }
+if (feed.includes("MAX_PAIRS_PER_TOPIC") || feed.includes("chunkPairs") ||
+    feed.includes("SOCKET_OPEN_GAP_MS")) {
+  throw new Error("LBank symbols must not be split into multiple subscription groups.");
+}
+if (!feed.includes("subscriptionMessagesSent += 1") ||
+    !feed.includes("p: { pairs: pairs }") ||
+    !html.includes("diagnostics.subscriptionMessagesSent===1")) {
+  throw new Error("All LBank perpetual symbols must be sent in exactly one subscription message.");
+}
 if (!html.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
   throw new Error("LBank and BiQuote must refresh independently.");
 }
@@ -38,8 +47,8 @@ if (!html.includes("scheduleRefresh();persist()")) {
 }
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
-  "runMarketDiagnostics", "نتیجه تست همه نمادها", "نمایش قیمت LBank در جدول",
-  "resetDiagnostics", "tickerCounts", "subscriptionMessagesSent", "subscriptionTopicsSent", "subscriptionAckCount", "SOCKET_OPEN_GAP_MS", "getLinearUsdtSymbols", "chunkPairs", "MAX_PAIRS_PER_TOPIC", "lbank-symbols.json"
+  "runMarketDiagnostics", "نتیجه تست درخواست یک‌جای LBank", "نمایش قیمت LBank در جدول",
+  "resetDiagnostics", "tickerCounts", "subscriptionMessagesSent", "subscriptionTopicsSent", "subscriptionAckCount", "getLinearUsdtSymbols", "lbank-symbols.json", "expectedPairs", "receivedPairs", "missingPairs", "connectionMode: \"single-request\""
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
