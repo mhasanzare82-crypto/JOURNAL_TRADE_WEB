@@ -31,7 +31,7 @@ for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
-  "localStorage", "getLbank", "getBiQuote", "lbankRequest",
+  "localStorage", "getLbank", "getBiQuote", "getCoinMarketCap", "lbankRequest",
   "GOLDUSDT", "item.c", "item.m",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "/api/v3/market/tickers-full", 'category: "linear"',
@@ -47,7 +47,7 @@ if (feed.includes("wss://") || feed.includes("WebSocket") ||
 if (!feed.includes('request(TICKERS_PATH, { category: "linear" }, config)')) {
   throw new Error("LBank must request all linear tickers in one API call.");
 }
-if (!all.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
+if (!all.includes("Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()])")) {
   throw new Error("LBank and BiQuote must refresh independently.");
 }
 if (all.includes("getBybit") || all.includes("bybit.com") || all.includes("Bybit Perpetual")) {
