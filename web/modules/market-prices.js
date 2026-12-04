@@ -1,5 +1,5 @@
 export function createMarketPrices(deps) {
- const { $, S, num, norm, priceShape, quote, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState } = deps;
+ const { $, S, num, norm, priceShape, quote, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState, lbankRequest } = deps;
  function marketCategoryState(){ensureMarketCategoryState();return S.settings.marketCategories}
  function marketCategoryOptions(symbol){
   const selected=marketCategoryState().assignments[norm(symbol)]||"";
@@ -18,7 +18,7 @@ export function createMarketPrices(deps) {
  let sortState={key:"symbol",direction:"asc"};
  const changeCache=new Map(),changeQueue=[],queued=new Set();
  let activeChangeRequests=0,lastChangeRequestAt=0,queueTimer=null;
- const CHANGE_CACHE_MS=5*60*1000,CHANGE_RETRY_MS=60*1000,MAX_CHANGE_CONCURRENCY=3,MIN_REQUEST_GAP_MS=150;
+ const CHANGE_CACHE_MS=300000,CHANGE_RETRY_MS=60*1000,MAX_CHANGE_CONCURRENCY=3,MIN_REQUEST_GAP_MS=150;
  function candleRows(response){
   const data=response&&response.data;
   if(Array.isArray(data))return data;
@@ -26,7 +26,7 @@ export function createMarketPrices(deps) {
   if(Array.isArray(response&&response.list))return response.list;
   return [];
  }
- function numeric(value){const n=Number(value);return Number.isFinite(n)?n:null}
+ function numeric(value){if(value===null||value===undefined||value==="")return null;const n=Number(value);return Number.isFinite(n)?n:null}
  function scheduleChange(symbol){
   const key=norm(symbol),cached=changeCache.get(key),time=Date.now();
   if(!key||!String(symbol).toUpperCase().endsWith("USDT"))return;
@@ -49,7 +49,7 @@ export function createMarketPrices(deps) {
       const candles=candleRows(response).map(row=>({time:numeric(row.timestamp??row.ts??row[0]),open:numeric(row.open??row[1]),close:numeric(row.close??row[4])}))
        .filter(row=>row.time!==null&&row.open>0&&row.close>0).sort((a,b)=>a.time-b.time);
       if(candles.length<4)throw new Error("Insufficient hourly candles");
-      changeCache.set(task.key,{loading:false,oneHourReference:candles[candles.length-1].open,fourHourReference:candles[candles.length-4].open,expiresAt:Date.now()+CHANGE_CACHE_MS,retryAt:0});
+      changeCache.set(task.key,{loading:false,oneHourReference:candles[candles.length-1].open,fourHourReference:candles[candles.length-5].open,expiresAt:Date.now()+CHANGE_CACHE_MS,retryAt:0});
      })
      .catch(()=>{
       const previous=changeCache.get(task.key)||{};
