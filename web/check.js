@@ -51,5 +51,86 @@ const manifest = JSON.parse(fs.readFileSync("web/lbank-symbols.json", "utf8"));
 if (!Array.isArray(manifest.symbols) || manifest.symbols.length <= 2 || !manifest.symbols.includes("GOLDUSDT")) {
   throw new Error("Generated LBank active futures symbol manifest is invalid.");
 }
+const dashboardStart = html.indexOf('<section id="dashboard"');
+const marketStart = html.indexOf('<section id="marketPrices"', dashboardStart);
+const dashboardMarkup = html.slice(dashboardStart, marketStart);
+if (!dashboardMarkup.includes('class="dashboard-layout"') || !dashboardMarkup.includes('class="panel goals-panel"') || !dashboardMarkup.includes('class="panel trades-summary"')) throw new Error('Dashboard goals and trades panels are not laid out together.');
+for (const id of ['sOpen', 'sClosed', 'sReal', 'sFloat']) {
+  const escapedId = 'id="' + id + '"';
+  if (dashboardMarkup.split(escapedId).length - 1 !== 1) throw new Error('Dashboard trade metric must exist exactly once: ' + id);
+}
+if (!dashboardMarkup.includes('سود و زیان تحقق‌یافته') || !dashboardMarkup.includes('سود و زیان شناور')) throw new Error('Dashboard is missing realized or floating P/L.');
+if (!dashboardMarkup.includes('<h2>آمار حساب</h2>')) throw new Error('Dashboard account summary title is missing.');
+for (const id of ['sOpenPnl', 'sClosedPnl', 'sTotalPnl']) {
+  const escapedId = 'id="' + id + '"';
+  if (dashboardMarkup.split(escapedId).length - 1 !== 1) throw new Error('Dashboard account P/L metric must exist exactly once: ' + id);
+}
+for (const label of ['سود و زیان معاملات باز', 'سود و زیان معاملات بسته', 'سود و زیان کل']) {
+  if (!dashboardMarkup.includes(label)) throw new Error('Dashboard account summary is missing: ' + label);
+}
+if (!html.includes('total=f+r') || !html.includes('openNet(t)') || !html.includes('num(t.netRealizedPnl)')) {
+  throw new Error('Account P/L metrics must be calculated from actual open and closed trades.');
+}
+if (!html.includes('.trade-profit-metrics{grid-template-columns:repeat(3,minmax(0,1fr))')) {
+  throw new Error('Account P/L metrics must use a three-column desktop row.');
+}
+
+if (!dashboardMarkup.includes('<h3>عملکرد حساب</h3>')) throw new Error('Account performance section is missing.');
+const accountMetricIds = [
+  'accountInitialBalance', 'accountCurrentBalance', 'accountTotalPnl',
+  'accountTotalPnlPct', 'accountGrossProfit', 'accountGrossProfitPct',
+  'accountGrossLoss', 'accountGrossLossPct', 'accountTradeCount',
+  'accountWinCount', 'accountLossCount', 'accountAvgWin', 'accountAvgLoss',
+  'accountAvgWinMarginPct', 'accountAvgLossMarginPct', 'accountAvgRR'
+];
+for (const id of accountMetricIds) {
+  const marker = 'id="' + id + '"';
+  if (dashboardMarkup.split(marker).length - 1 !== 1) {
+    throw new Error('Account performance metric must exist exactly once: ' + id);
+  }
+}
+for (const label of [
+  'بالانس اولیه ($)', 'بالانس فعلی ($)', 'عملکرد کل دلاری ($)',
+  'عملکرد کل درصدی', 'کل سود ($)', 'کل سود (%)', 'کل ضرر ($)',
+  'کل ضرر (%)', 'تعداد معاملات', 'تعداد معاملات سودده',
+  'تعداد معاملات ضررده', 'میانگین سود هر معامله ($)',
+  'میانگین ضرر هر معامله ($)', 'میانگین سود هر معامله نسبت به مارجین به درصد',
+  'میانگین ضرر هر معامله نسبت به مارجین به درصد', 'میانگین آر به آر کل معاملات (R/R)'
+]) {
+  if (!dashboardMarkup.includes(label)) throw new Error('Account performance label is missing: ' + label);
+}
+for (const formula of [
+  'S.settings.accountInitialBalance', 'total=f+r',
+  'pct=v=>initial>0?fmt(v/initial*100,2)', 'num(t.margin)>0',
+  'num(t.netRealizedPnl)/num(t.margin)*100',
+  'Math.abs(num(t.netRealizedPnl))/num(t.margin)*100',
+  'rrValues=c.map(t=>ratio(t))'
+]) {
+  if (!html.includes(formula)) throw new Error('Account performance calculation is missing: ' + formula);
+}
+if (!html.includes('accountInitialBalance")].onchange') &&
+    !html.includes('accountInitialBalance").onchange')) {
+  throw new Error('Initial account balance must be editable and persisted.');
+}
+
+if (!html.includes('.dashboard-layout{grid-template-columns:1fr}')) throw new Error('Dashboard panels must stack responsively on smaller screens.');
+if (html.includes('id="deploymentTest"')) throw new Error("Temporary deployment test banner must not be visible.");
+if (!html.includes('id="status" class="hidden"') || !html.includes('id="refresh" class="ghost">به‌روزرسانی</button>')) {
+  throw new Error("Header must show only the manual refresh button, without exchange/source status text.");
+}
+for (const required of [
+  'class="panel goals-panel"', 'class="goal-list"',
+  'id="dailyTargetPct"', 'id="dailyActualPct"',
+  'id="weeklyTargetPct"', 'id="weeklyActualPct"',
+  'id="monthlyTargetPct"', 'id="monthlyActualPct"',
+  'aria-valuemax="1000"', 'Math.min(1000,p)',
+  'setTimeout(refresh,effectiveRefreshMs())',
+  "scheduleRefresh();", "S.busy=false;"
+]) {
+  if (!html.includes(required)) throw new Error("Missing dashboard or continuous-refresh implementation: " + required);
+}
+if (html.includes('setInterval(refresh,effectiveRefreshMs())')) {
+  throw new Error("Refresh polling must run sequentially after each response, without overlapping intervals.");
+}
 console.log("PASS: web app syntax, LBank symbol manifest (" + manifest.symbols.length +
   " symbols), direct all-linear-tickers REST feed, chart, BiQuote, journal, and refresh settings.");
