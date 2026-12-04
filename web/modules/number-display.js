@@ -18,8 +18,8 @@ export function createNumberDisplay({S}) {
  }
  function prepareInput(input){
   if(!(input instanceof HTMLInputElement))return;
+  if(input.type!=="number"&&input.dataset.persianNumeric!=="true")return;
   if(input.type==="number"){input.type="text";input.inputMode=input.inputMode||"decimal";}
-  if(input.type!=="text"&&input.type!=="search")return;
   input.dataset.persianNumeric="true";
   if(input.dataset.persianNumericBound==="true")return;
   input.dataset.persianNumericBound="true";
@@ -29,6 +29,7 @@ export function createNumberDisplay({S}) {
  }
  function scan(root){
   if(!root)return;
+  if(root.nodeType===Node.TEXT_NODE){updateText(root);return;}
   if(root.nodeType===Node.ELEMENT_NODE){
    if(root.matches("input"))prepareInput(root);
    root.querySelectorAll?.("input").forEach(prepareInput);
