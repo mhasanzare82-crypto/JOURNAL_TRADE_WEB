@@ -370,7 +370,6 @@
       sockets.delete(current);
       try { current.close(); } catch (_) {}
     }
-    socket = null;
   }
 
   root.LBankFeed = Object.freeze({
