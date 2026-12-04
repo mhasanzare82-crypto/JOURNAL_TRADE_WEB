@@ -42,6 +42,7 @@ if (!html.includes('<script type="module" src="./app.js"></script>')) {
 }
 
 html = html.replace('<link rel="stylesheet" href="./styles.css">', "<style>\n" + css + "\n</style>");
+html = html.replace('<script src="./lbank-config.js"></script>', "<script>\\n" + config + "\\n</script>");
 html = html.replace('<script src="./lbank-feed.js"></script>', "<script>\n" + feed + "\n</script>");
 html = html.replace('<script type="module" src="./app.js"></script>', "<script>\n" + app + "\n</script>");
 
