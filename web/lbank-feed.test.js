@@ -28,7 +28,7 @@ async function main() {
   assert.equal(chartRequest.options.headers["ex-timestamp"], "1700000000123000000");
 
   const fullRows = [
-    { s: "GOLDUSDT", t: "1700000000123", c: "2345.67", m: "2345.50", b: "2345.60", a: "2345.70", f: "0.0001" },
+    { s: "GOLDUSDT", t: "1700000000123", c: "2345.6700", m: "2345.50", b: "2345.60", a: "2345.70", f: "0.0001" },
     { s: "SILVERUSDT", t: "1700000000123", c: "31.25", m: "31.20" },
     { s: "BTCUSDT", t: "1700000000123", c: "65000", m: "64990" },
     { s: "ETHBTC", t: "1700000000123", c: "0.05", m: "0.05" },
@@ -49,6 +49,7 @@ async function main() {
   assert.equal(quotes.length, 3);
   assert.deepEqual(Array.from(quotes.map(row => row.symbol)), ["GOLDUSDT", "SILVERUSDT", "BTCUSDT"]);
   assert.equal(quotes[0].price, 2345.67);
+  assert.equal(quotes[0].priceText, "2345.6700", "the original decimal scale must be retained for grouping");
   assert.equal(quotes[0].priceKind, "Last Price");
   assert.equal(quotes[0].markPrice, 2345.5);
   assert.equal(quotes[0].fundingRate, "0.0001");
