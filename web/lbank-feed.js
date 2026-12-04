@@ -9,7 +9,7 @@
   const diagnostics = {
     connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
     rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
-    tickerCount: 0, firstTickerAt: null, lastTickerAt: null,
+    tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
     lastError: "", lastCloseCode: null, subscribedPairs: []
   };
 
@@ -19,13 +19,13 @@
     Object.assign(diagnostics, {
       connectionStartedAt: null, socketOpenedAt: null, subscriptionSentAt: null,
       rawMessageCount: 0, firstRawMessageAt: null, lastRawMessageAt: null,
-      tickerCount: 0, firstTickerAt: null, lastTickerAt: null,
+      tickerCount: 0, tickerCounts: {}, firstTickerAt: null, lastTickerAt: null,
       lastError: "", lastCloseCode: null, subscribedPairs: []
     });
   }
 
   function getDiagnostics() {
-    return Object.assign({}, diagnostics, { subscribedPairs: diagnostics.subscribedPairs.slice() });
+    return Object.assign({}, diagnostics, { subscribedPairs: diagnostics.subscribedPairs.slice(), tickerCounts: Object.assign({}, diagnostics.tickerCounts) });
   }
 
   let socket = null;
@@ -180,6 +180,7 @@
         const rows = parseTickerMessage(message, now());
         if (rows.length) {
           diagnostics.tickerCount += rows.length;
+          rows.forEach(row => { diagnostics.tickerCounts[row.symbol] = (diagnostics.tickerCounts[row.symbol] || 0) + 1; });
           diagnostics.firstTickerAt = diagnostics.firstTickerAt || now();
           diagnostics.lastTickerAt = now();
         }
