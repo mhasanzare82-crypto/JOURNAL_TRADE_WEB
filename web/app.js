@@ -1,10 +1,9 @@
 import { createLbankChart } from "./modules/lbank-chart.js";
+import { createPersistence } from "./modules/core.js";
 import { num, fmt, esc, norm, now, dir, priceShape, gross, fees, openNet, risk, reward, ratio } from "./modules/core.js";
 "use strict";
 const KEY="journalTrade.web.v1",S={trades:[],quotes:[],settings:{precision:2,interval:null,marketCategories:{groups:[],assignments:{}}},goals:{dailyTarget:100,dailyTargetPct:0,dailyActual:0,dailyActualPct:0,weeklyTarget:500,weeklyTargetPct:0,weeklyActual:0,weeklyActualPct:0,monthlyTarget:2000,monthlyTargetPct:0,monthlyActual:0,monthlyActualPct:0},selected:null,timer:null,busy:false,lbankSymbols:[],lbankMeta:new Map(),lbankError:"",lbankLastSuccessAt:0,lbankFailures:0};
 const $=id=>document.getElementById(id),fmtValue=(v,d=S.settings.precision)=>Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{maximumFractionDigits:Math.max(0,Math.min(10,Number(d)||0))}):"—",fmtAssetValue=(v,symbol)=>{const q=quote(symbol),shape=priceShape(v,q&&q.priceText),rules=S.settings.precisionRules||{},raw=shape&&rules[shape.key],digits=Number(raw);return Number.isInteger(digits)&&digits>=0&&digits<=10&&Number.isFinite(Number(v))?Number(v).toLocaleString("en-US",{minimumFractionDigits:digits,maximumFractionDigits:digits}):fmtValue(v)},
-function persist(){localStorage.setItem(KEY,JSON.stringify({version:1,trades:S.trades,quotes:S.quotes,settings:S.settings,goals:S.goals,updatedAt:now()}))}
-function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");if(Array.isArray(x.trades))S.trades=x.trades;if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);S.settings=Object.assign(S.settings,x.settings||{});S.settings.precision=Math.max(0,Math.min(10,Number.isInteger(Number(S.settings.precision))?Number(S.settings.precision):2));if(!S.settings.precisionRules||typeof S.settings.precisionRules!=="object"||Array.isArray(S.settings.precisionRules))S.settings.precisionRules={};Object.keys(S.settings.precisionRules).forEach(key=>{const value=Number(S.settings.precisionRules[key]);if(!Number.isInteger(value)||value<0||value>10)delete S.settings.precisionRules[key];else S.settings.precisionRules[key]=value});if(S.settings.interval===5)S.settings.interval=null;ensureMarketCategoryState();S.goals=Object.assign(S.goals,x.goals||{})}catch(e){console.warn(e)}}
 function marketPriceGroups(){
  const symbols=[...new Set(S.quotes.filter(q=>q&&q.symbol&&num(q.price)>0).map(q=>norm(q.symbol)))],groups=new Map();
  symbols.forEach(symbol=>{
@@ -211,6 +210,7 @@ function ensureMarketCategoryState(){
  Object.entries(assignments).forEach(([symbol,id])=>{const key=norm(symbol);if(key&&validIds.has(id))cleanAssignments[key]=id});
  S.settings.marketCategories={groups:validGroups,assignments:cleanAssignments};
 }
+const {persist,load}=createPersistence({KEY,S,num,now,ensureMarketCategoryState});
 function marketCategoryState(){ensureMarketCategoryState();return S.settings.marketCategories}
 function marketCategoryOptions(symbol){
  const selected=marketCategoryState().assignments[norm(symbol)]||"";
