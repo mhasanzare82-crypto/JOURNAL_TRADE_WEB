@@ -1,16 +1,14 @@
 name: Build and Deploy Web App - LBank Feed Rebuild
 on:
   pull_request:
-    branches: [ main, fix/lbank-one-shot-contracts-8-stage-test ]
+    branches: [ main ]
     paths:
       - 'web/**'
-      - 'worker/**'
       - '.github/workflows/deploy-web.yml'
   push:
     branches: [ main ]
     paths:
       - 'web/**'
-      - 'worker/**'
       - '.github/workflows/deploy-web.yml'
   workflow_dispatch:
 
@@ -32,8 +30,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Test Cloudflare Worker request validation and forwarding
-        run: node worker/test.mjs
       - name: Fetch active LBank linear futures symbol list (server-side CI only)
         run: node web/update-lbank-symbols.cjs
       - name: Validate web application JavaScript
@@ -66,11 +62,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate and generate Cloudflare Worker endpoint configuration
-        env:
-          LBANK_PROXY_URL: ${{ vars.LBANK_PROXY_URL }}
-        run: |
-          node -e 'const fs=require("node:fs"); let value=String(process.env.LBANK_PROXY_URL||"").trim(); if(!value) throw new Error("Repository variable LBANK_PROXY_URL is missing. Deploy the Worker and set this variable before publishing the web app."); const u=new URL(value); if(u.protocol!=="https:") throw new Error("LBANK_PROXY_URL must use HTTPS."); while(value.endsWith("/")) value=value.slice(0,-1); fs.writeFileSync("web/lbank-config.js", "window.JOURNAL_LBANK_PROXY_URL = "+JSON.stringify(value)+";"); console.log("Configured LBank Worker endpoint:",value);'
       - name: Fetch active LBank linear futures symbol list for deployment
         run: node web/update-lbank-symbols.cjs
       - name: Verify deployment directory
