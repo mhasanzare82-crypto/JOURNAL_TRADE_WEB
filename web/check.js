@@ -9,6 +9,7 @@ const moduleFiles = fs.readdirSync("web/modules")
   .map(name => ({ name, source: fs.readFileSync("web/modules/" + name, "utf8") }));
 const app = fs.readFileSync("web/app.js", "utf8");
 const styles = fs.readFileSync("web/styles.css", "utf8");
+const typography = fs.readFileSync("web/modules/typography.js", "utf8");
 if (!html.includes('<script type="module" src="./app.js"></script>')) {
   throw new Error("Expected the ES module application entry point.");
 }
@@ -264,7 +265,40 @@ if (!all.includes('width:min(100%,520px)') || !all.includes('نمونه قیمت
 if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark ? markRaw : price)')) {
   throw new Error("LBank source decimal scale must be retained for grouping.");
 }
-console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
+console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");\n
+for (const id of ["fontPersianText","fontEnglishText","fontPersianNumbers","fontEnglishNumbers"]) {
+  if (settingsMarkup.split('id="' + id + '"').length - 1 !== 1) {
+    throw new Error("Global typography selector must exist exactly once: " + id);
+  }
+}
+for (const required of [
+  'import { createTypography } from "./modules/typography.js"',
+  'const typography=createTypography({$,S,persist})',
+  'typography.init()',
+  'typography.bind()',
+  'S.settings.typography',
+  'MutationObserver',
+  'typography-persian-numbers',
+  'typography-english-numbers',
+  'typography-persian-text',
+  'typography-english-text',
+  'Number(v).toLocaleString("en-US"',
+  '--font-persian-text',
+  '--font-english-text',
+  '--font-persian-numbers',
+  '--font-english-numbers',
+  'فونت نوشته‌های فارسی',
+  'فونت نوشته‌های انگلیسی',
+  'فونت اعداد فارسی',
+  'فونت اعداد انگلیسی'
+]) {
+  if (!all.includes(required)) throw new Error("Global number grouping / typography feature is missing: " + required);
+}
+if (!styles.includes('.typography-persian-numbers') || !styles.includes('.typography-english-numbers')) {
+  throw new Error("Selected numeric font families must be applied through global CSS classes.");
+}
+console.log("PASS: global three-digit number grouping, four independent persistent font settings, mixed Persian/English text font application, and canvas typography.");
+
 
 const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"', html.indexOf('<section id="marketPrices"')));
 for (const required of [
