@@ -3,7 +3,7 @@
 const crypto = require("node:crypto");
 
 function buildV2Parameters({ apiKey, secretKey, path, params = {}, timestamp, echostr }) {
-  if (!apiKey || !secretKey || !path || !/^\\d{13}$/.test(String(timestamp)) || !/^[A-Za-z0-9]{30,40}$/.test(String(echostr))) {
+  if (!apiKey || !secretKey || !path || !/^\d{13}$/.test(String(timestamp)) || !/^[A-Za-z0-9]{30,40}$/.test(String(echostr))) {
     throw new Error("پارامترهای احراز هویت LBank V2 ناقص یا نامعتبر هستند.");
   }
   const values = {
