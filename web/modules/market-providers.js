@@ -63,9 +63,9 @@ export function createPublicMarketProviders(options = {}) {
     return result;
   }
 
-  async function cached(id, loader, force = false) {
+  async function cached(id, loader, force = false, ttl = CACHE_MS) {
     const previous = cache.get(id);
-    if (!force && previous && Date.now() - previous.at < CACHE_MS) return previous.data;
+    if (!force && previous && Date.now() - previous.at < ttl) return previous.data;
     if (!force && previous && previous.promise) return previous.promise;
     const promise = loader().then(data => {
       cache.set(id, { at: Date.now(), data, promise: null });
@@ -194,8 +194,8 @@ export function createPublicMarketProviders(options = {}) {
     getOKX: make("okx", okxRaw),
     getKraken: make("kraken", krakenRaw),
     getCoinbase: make("coinbase", coinbaseRaw),
-    getCoinGecko: make("coingecko", coinGeckoRaw),
-    getCoinPaprika: make("coinpaprika", coinPaprikaRaw),
+    getCoinGecko: make("coingecko", coinGeckoRaw, 300000),
+    getCoinPaprika: make("coinpaprika", coinPaprikaRaw, 300000),
     getCryptoCompare: make("cryptocompare", cryptoCompareRaw)
   };
 }
