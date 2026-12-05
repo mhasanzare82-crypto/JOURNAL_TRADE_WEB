@@ -30,7 +30,7 @@ assert.match(main, /safeStorage\.decryptString/);
 assert.match(main, /lbank-private:test-connection/);
 assert.match(main, /PRIVATE_LBANK_PATHS/);
 assert.match(main, /position\/list/);
-assert.match(main, /tradePermission: "not_verified"/);
+assert.match(main, /tradePermission: "configured_in_lbank_api"/);
 assert.match(preload, /contextBridge\.exposeInMainWorld\("lbankPrivate"/);
 assert.match(preload, /lbank-private:save-account/);
 assert.match(preload, /lbank-private:test-connection/);
