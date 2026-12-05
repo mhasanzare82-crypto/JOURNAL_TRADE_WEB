@@ -127,7 +127,7 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
   const account = vault.accounts.find(a => a.id === accountId);
   if (!account) throw new Error("حساب موردنظر پیدا نشد.");
   const pathName = "/api/v3/position/list";
-  const query = "category=linear&limit=1";
+  const query = "category=linear&limit=1&symbol=BTCUSDT";
   const timestamp = (BigInt(Date.now()) * 1000000n + (process.hrtime.bigint() % 1000000n)).toString();
   const nonce = crypto.randomBytes(16).toString("hex");
   const headers = signGet({ apiKey: account.apiKey, secretKey: account.secretKey, path: pathName, query, timestamp, nonce });
