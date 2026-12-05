@@ -31,7 +31,7 @@ export function createMarketFeed(deps) {
   if(S.busy)return;S.busy=true;
   try{
    const [bybitResult,biquoteResult]=await Promise.allSettled([bybitFeed.getBybit(),getBiQuote()]);
-   const cache=new Map(S.quotes.filter(q=>q&&q.source!=="LBank Perpetual"&&q.source!=="LBank").map(q=>[q.source+"|"+norm(q.symbol),q]));
+   const cache=new Map(S.quotes.filter(q=>q&&q.source!=="LBank Perpetual"&&q.source!=="LBank"&&!(bybitResult.status==="fulfilled"&&q.source==="Bybit")&&!(biquoteResult.status==="fulfilled"&&q.source==="BiQuote")).map(q=>[q.source+"|"+norm(q.symbol),q]));
    if(bybitResult.status==="fulfilled")bybitResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
    else console.error("Bybit price refresh failed:",bybitResult.reason);
    if(biquoteResult.status==="fulfilled")biquoteResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),{...cache.get(q.source+"|"+norm(q.symbol)),...q}));
