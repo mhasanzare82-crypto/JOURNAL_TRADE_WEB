@@ -3,8 +3,10 @@ const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
+const dns = require("node:dns/promises");
+const tls = require("node:tls");
 const { safeStorage } = require("electron");
-const { signGet } = require("./lbank-private.cjs");
+const { signGet, classifyTransportError, classifyApiResponse } = require("./lbank-private.cjs");
 
 const HOST = "127.0.0.1";
 const PORT = 41739;
@@ -121,33 +123,109 @@ ipcMain.handle("lbank-private:delete-account", async (event, accountId) => {
   return { activeAccountId: vault.activeAccountId, accounts: vault.accounts.map(a => publicAccount(a, vault.activeAccountId)) };
 });
 
+async function testLbankDns(host) {
+  const started = Date.now();
+  const addresses = await dns.lookup(host, { all: true, verbatim: true });
+  return { addresses: addresses.map(item => item.address), durationMs: Date.now() - started };
+}
+
+function testLbankTls(host) {
+  const started = Date.now();
+  return new Promise((resolve, reject) => {
+    const socket = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: true });
+    const timer = setTimeout(() => {
+      socket.destroy(new Error("TLS handshake timeout"));
+    }, 8000);
+    socket.once("secureConnect", () => {
+      clearTimeout(timer);
+      const result = { authorized: socket.authorized, protocol: socket.getProtocol(), remoteAddress: socket.remoteAddress, durationMs: Date.now() - started };
+      socket.end();
+      if (!result.authorized) reject(new Error("TLS certificate was not authorized"));
+      else resolve(result);
+    });
+    socket.once("error", error => {
+      clearTimeout(timer);
+      reject(error);
+    });
+  });
+}
+
 ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
   assertTrustedTradingSender(event);
   const vault = await readLbankVault();
   const account = vault.accounts.find(a => a.id === accountId);
   if (!account) throw new Error("حساب موردنظر پیدا نشد.");
+
+  const host = new URL(PRIVATE_LBANK_ORIGIN).hostname;
+  const diagnostics = [];
+  const add = (step, status, detail, extra = {}) => diagnostics.push({ step, status, detail, ...extra });
+
+  try {
+    const dnsResult = await testLbankDns(host);
+    add("DNS", "pass", "دامنه به IP تبدیل شد.", { addresses: dnsResult.addresses, durationMs: dnsResult.durationMs });
+  } catch (error) {
+    const failure = classifyTransportError(error);
+    add("DNS", "fail", failure.detail, { code: failure.code || null, category: failure.category });
+    return { success: false, category: failure.category, summary: failure.detail, host, diagnostics };
+  }
+
+  try {
+    const tlsResult = await testLbankTls(host);
+    add("TLS", "pass", "اتصال TLS و اعتبار گواهی سرور تأیید شد.", { protocol: tlsResult.protocol, remoteAddress: tlsResult.remoteAddress, durationMs: tlsResult.durationMs });
+  } catch (error) {
+    const failure = classifyTransportError(error);
+    add("TLS", "fail", failure.detail, { code: failure.code || null, category: failure.category });
+    return { success: false, category: failure.category, summary: failure.detail, host, diagnostics };
+  }
+
   const pathName = "/api/v3/position/list";
-  if (!PRIVATE_LBANK_PATHS.has(pathName)) throw new Error("مسیر تست API خصوصی در فهرست مجاز نیست.");
+  if (!PRIVATE_LBANK_PATHS.has(pathName)) {
+    add("API", "fail", "مسیر تست API خصوصی در فهرست مجاز نیست.");
+    return { success: false, category: "configuration", summary: "پیکربندی مسیر API نامعتبر است.", host, diagnostics };
+  }
+
   const query = "category=linear&limit=1&symbol=BTCUSDT";
   const timestamp = (BigInt(Date.now()) * 1000000n + (process.hrtime.bigint() % 1000000n)).toString();
   const nonce = crypto.randomBytes(16).toString("hex");
-  const headers = signGet({ apiKey: account.apiKey, secretKey: account.secretKey, path: pathName, query, timestamp, nonce });
+  let headers;
+  try {
+    headers = signGet({ apiKey: account.apiKey, secretKey: account.secretKey, path: pathName, query, timestamp, nonce });
+    add("امضای درخواست", "pass", "ساخت امضای HMAC-SHA256 در برنامه انجام شد.");
+  } catch (error) {
+    add("امضای درخواست", "fail", "ساخت امضای درخواست در خود برنامه ناموفق بود.", { detailCode: error.code || null });
+    return { success: false, category: "signature_local", summary: "خطا هنگام ساخت امضای محلی درخواست.", host, diagnostics };
+  }
+
+  const apiStarted = Date.now();
   let response;
   try {
-    response = await fetch(PRIVATE_LBANK_ORIGIN + pathName + "?" + query, { method: "GET", headers, signal: AbortSignal.timeout(PRIVATE_LBANK_TIMEOUT_MS) });
+    response = await fetch(PRIVATE_LBANK_ORIGIN + pathName + "?" + query, {
+      method: "GET",
+      headers,
+      signal: AbortSignal.timeout(PRIVATE_LBANK_TIMEOUT_MS)
+    });
   } catch (error) {
-    if (error && error.name === "TimeoutError") throw new Error("آزمایش اتصال LBank پس از ۱۵ ثانیه متوقف شد.");
-    throw new Error("ارتباط امن با LBank برقرار نشد: " + String(error && error.message || error));
+    const failure = classifyTransportError(error);
+    add("پاسخ API خصوصی", "fail", failure.detail, { code: failure.code || null, category: failure.category, durationMs: Date.now() - apiStarted });
+    return { success: false, category: failure.category, summary: failure.detail, host, diagnostics };
   }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload || payload.code !== 200) {
-    const code = payload && payload.code;
-    const message = payload && (payload.message || payload.msg) || ("HTTP " + response.status);
-    throw new Error("آزمایش API خصوصی ناموفق بود" + (code ? " (کد " + code + ")" : "") + ": " + message);
+
+  const responseText = await response.text();
+  let payload = null;
+  try { payload = JSON.parse(responseText); } catch {}
+  const apiCode = payload && payload.code;
+  const apiMessage = payload && (payload.message || payload.msg) || "";
+  const classified = classifyApiResponse({ httpStatus: response.status, apiCode, message: apiMessage });
+  if (!response.ok || !payload || apiCode !== 200) {
+    const detail = [classified.detail, "HTTP " + response.status, apiCode !== undefined ? "کد LBank " + apiCode : "", apiMessage ? "پیام: " + String(apiMessage).slice(0, 240) : ""].filter(Boolean).join(" · ");
+    add("پاسخ API خصوصی", "fail", detail, { httpStatus: response.status, apiCode: apiCode ?? null, category: classified.category, durationMs: Date.now() - apiStarted });
+    return { success: false, category: classified.category, summary: detail, host, diagnostics };
   }
+
   const data = payload.data || {};
   const positions = Array.isArray(data.perpetualPositions) ? data.perpetualPositions : [];
   const first = positions[0] || null;
+  add("پاسخ API خصوصی", "pass", "LBank درخواست امضاشده را پذیرفت و پاسخ موفق برگرداند.", { httpStatus: response.status, apiCode, durationMs: Date.now() - apiStarted });
   return {
     success: true,
     apiVersion: "V3",
@@ -157,6 +235,8 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
     positionCount: positions.length,
     positionMode: first && Number.isInteger(Number(first.positionMode)) ? Number(first.positionMode) : null,
     marginMode: first && ["CROSS", "ISOLATED"].includes(first.accountMode) ? first.accountMode : null,
+    host,
+    diagnostics,
     note: "دسترسی خواندن API خصوصی تأیید شد؛ مجوز معامله از طریق درخواست بدون سفارش قابل اثبات نیست و باید در پنل API صرافی بررسی شود."
   };
 });
