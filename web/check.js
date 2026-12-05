@@ -25,6 +25,8 @@ for (const file of [{ name: "app.js", source: app }, ...moduleFiles]) {
   }
 }
 new vm.Script(feed, { filename: "web/lbank-feed.js" });
+const bybitTest = spawnSync(process.execPath, ["web/modules/bybit-feed.test.mjs"], { encoding: "utf8" });
+if (bybitTest.status !== 0) throw new Error("Bybit feed tests failed: " + (bybitTest.stderr || bybitTest.stdout));
 
 const all = [html, styles, feed, app, ...moduleFiles.map(file => file.source)].join("\n");
 for (const required of [
