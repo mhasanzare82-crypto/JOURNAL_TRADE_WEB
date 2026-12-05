@@ -150,6 +150,46 @@ function testLbankTls(host) {
   });
 }
 
+ipcMain.handle("lbank-private:network-diagnostics", async (event) => {
+  assertTrustedTradingSender(event);
+  const hosts = ["openapi.lbank.com", "lbkperp.lbank.com"];
+  const diagnostics = [];
+  for (const host of hosts) {
+    try {
+      const dnsResult = await testLbankDns(host);
+      diagnostics.push({ step: host + " · DNS", status: "pass", detail: "دامنه به IP تبدیل شد.", addresses: dnsResult.addresses, durationMs: dnsResult.durationMs });
+    } catch (error) {
+      const failure = classifyTransportError(error);
+      diagnostics.push({ step: host + " · DNS", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category });
+      continue;
+    }
+    try {
+      const tlsResult = await testLbankTls(host);
+      diagnostics.push({ step: host + " · TLS", status: "pass", detail: "TLS و گواهی سرور معتبر است.", protocol: tlsResult.protocol, remoteAddress: tlsResult.remoteAddress, durationMs: tlsResult.durationMs });
+    } catch (error) {
+      const failure = classifyTransportError(error);
+      diagnostics.push({ step: host + " · TLS", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category });
+      continue;
+    }
+    const started = Date.now();
+    try {
+      const response = await fetch("https://" + host + "/", { method: "GET", signal: AbortSignal.timeout(8000), redirect: "follow" });
+      diagnostics.push({ step: host + " · HTTP", status: "pass", detail: "دریافت پاسخ HTTP موفق بود؛ حتی پاسخ 404 نیز نشان می‌دهد اتصال تا لایه HTTP برقرار شده است.", httpStatus: response.status, durationMs: Date.now() - started });
+      await response.body?.cancel().catch(() => {});
+    } catch (error) {
+      const failure = classifyTransportError(error);
+      diagnostics.push({ step: host + " · HTTP", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category, durationMs: Date.now() - started });
+    }
+  }
+  const failed = diagnostics.filter(item => item.status === "fail");
+  return {
+    success: failed.length === 0,
+    category: failed.length ? failed[0].category || "network" : "network_ok",
+    summary: failed.length ? failed.length + " مرحله شبکه ناموفق بود." : "DNS و TLS و دریافت پاسخ HTTP برای هر دو دامنه موفق بود.",
+    diagnostics
+  };
+});
+
 ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
   assertTrustedTradingSender(event);
   const vault = await readLbankVault();
