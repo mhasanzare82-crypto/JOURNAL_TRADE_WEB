@@ -2,23 +2,35 @@
 
 const assert = require("node:assert/strict");
 const crypto = require("node:crypto");
-const { canonicalQueryString, signGet } = require("./lbank-private.cjs");
+const { buildV2Parameters, buildV2Url } = require("./lbank-private.cjs");
 
-assert.equal(canonicalQueryString("symbol=BTCUSDT&side=BUY&recvWindow=&side=ASK"), "recvWindow=&side=ASK&side=BUY&symbol=BTCUSDT");
-assert.equal(canonicalQueryString("b=+&a=2&b=%2B&a=1"), "a=1&a=2&b=%2B&b=+");
-const headers = signGet({
+const input = {
   apiKey: "test-api-key",
   secretKey: "test-secret-key",
-  path: "/api/v3/position/list",
-  query: "category=linear&limit=1",
-  timestamp: "1716508800000000000",
-  nonce: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4"
-});
-const payload = "GET\n/api/v3/position/list\ncategory=linear&limit=1\n\n1716508800000000000\na1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4";
-const expected = crypto.createHmac("sha256", "test-secret-key").update(payload).digest("hex");
-assert.equal(headers["ex-signature"], expected);
-assert.equal(headers["ex-api-key"], "test-api-key");
-assert.match(headers["ex-timestamp"], /^\d{19}$/);
-assert.equal(headers["ex-client-type"], "API");
-assert.throws(() => signGet({ apiKey: "", secretKey: "x", path: "/", query: "", timestamp: "123", nonce: "n" }));
-console.log("PASS: LBank V3 canonical query ordering, HMAC-SHA256 signing, headers, and input validation.");
+  path: "/cfd/openApi/v1/prv/account",
+  params: { asset: "USDT", productGroup: "SwapU" },
+  timestamp: "1764936000123",
+  echostr: "a1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6"
+};
+const actual = buildV2Parameters(input);
+const canonical = [
+  "api_key=test-api-key",
+  "asset=USDT",
+  "echostr=" + input.echostr,
+  "productGroup=SwapU",
+  "signature_method=HmacSHA256",
+  "timestamp=1764936000123"
+].join("&");
+const prepared = crypto.createHash("md5").update(canonical).digest("hex").toUpperCase();
+const expected = crypto.createHmac("sha256", input.secretKey).update(prepared).digest("hex");
+assert.equal(actual.sign, expected);
+assert.equal(actual.signature_method, "HmacSHA256");
+assert.equal(actual.timestamp, input.timestamp);
+assert.throws(() => buildV2Parameters({ ...input, timestamp: "123" }));
+assert.throws(() => buildV2Parameters({ ...input, echostr: "short" }));
+const url = new URL(buildV2Url("https://lbkperp.lbank.com", input.path, actual));
+assert.equal(url.hostname, "lbkperp.lbank.com");
+assert.equal(url.pathname, input.path);
+assert.equal(url.searchParams.get("productGroup"), "SwapU");
+assert.equal(url.searchParams.get("sign"), expected);
+console.log("PASS: LBank V2 sorted parameters, uppercase MD5, HMAC-SHA256, timestamp/echostr validation, and URL encoding.");
