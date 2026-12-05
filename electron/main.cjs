@@ -52,7 +52,9 @@ function isAllowedLbankRequest(rawUrl, method) {
 
 
 const PRIVATE_LBANK_ORIGIN = "https://openapi.lbank.com";
-const PRIVATE_LBANK_TIMEOUT_MS = 15000;
+const TLS_TIMEOUT_MS = 60000;
+const HTTP_PROBE_TIMEOUT_MS = 60000;
+const PRIVATE_LBANK_TIMEOUT_MS = 60000;
 const PRIVATE_LBANK_PATHS = new Set(["/api/v3/position/list"]);
 const VAULT_FILE = path.join(app.getPath("userData"), "lbank-accounts.vault");
 
@@ -135,7 +137,7 @@ function testLbankTls(host) {
     const socket = tls.connect({ host, port: 443, servername: host, rejectUnauthorized: true });
     const timer = setTimeout(() => {
       socket.destroy(new Error("TLS handshake timeout"));
-    }, 8000);
+    }, TLS_TIMEOUT_MS);
     socket.once("secureConnect", () => {
       clearTimeout(timer);
       const result = { authorized: socket.authorized, protocol: socket.getProtocol(), remoteAddress: socket.remoteAddress, durationMs: Date.now() - started };
@@ -165,20 +167,20 @@ ipcMain.handle("lbank-private:network-diagnostics", async (event) => {
     }
     try {
       const tlsResult = await testLbankTls(host);
-      diagnostics.push({ step: host + " · TLS", status: "pass", detail: "TLS و گواهی سرور معتبر است.", protocol: tlsResult.protocol, remoteAddress: tlsResult.remoteAddress, durationMs: tlsResult.durationMs });
+      diagnostics.push({ step: host + " · TLS", status: "pass", detail: "TLS و گواهی سرور معتبر است.", protocol: tlsResult.protocol, remoteAddress: tlsResult.remoteAddress, durationMs: tlsResult.durationMs, timeoutMs: TLS_TIMEOUT_MS });
     } catch (error) {
       const failure = classifyTransportError(error);
-      diagnostics.push({ step: host + " · TLS", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category });
+      diagnostics.push({ step: host + " · TLS", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category, timeoutMs: TLS_TIMEOUT_MS });
       continue;
     }
     const started = Date.now();
     try {
-      const response = await fetch("https://" + host + "/", { method: "GET", signal: AbortSignal.timeout(8000), redirect: "follow" });
-      diagnostics.push({ step: host + " · HTTP", status: "pass", detail: "دریافت پاسخ HTTP موفق بود؛ حتی پاسخ 404 نیز نشان می‌دهد اتصال تا لایه HTTP برقرار شده است.", httpStatus: response.status, durationMs: Date.now() - started });
+      const response = await fetch("https://" + host + "/", { method: "GET", signal: AbortSignal.timeout(HTTP_PROBE_TIMEOUT_MS), redirect: "follow" });
+      diagnostics.push({ step: host + " · HTTP", status: "pass", detail: "دریافت پاسخ HTTP موفق بود؛ حتی پاسخ 404 نیز نشان می‌دهد اتصال تا لایه HTTP برقرار شده است.", httpStatus: response.status, durationMs: Date.now() - started, timeoutMs: HTTP_PROBE_TIMEOUT_MS });
       await response.body?.cancel().catch(() => {});
     } catch (error) {
       const failure = classifyTransportError(error);
-      diagnostics.push({ step: host + " · HTTP", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category, durationMs: Date.now() - started });
+      diagnostics.push({ step: host + " · HTTP", status: "fail", detail: failure.detail, code: failure.code || null, category: failure.category, durationMs: Date.now() - started, timeoutMs: HTTP_PROBE_TIMEOUT_MS });
     }
   }
   const failed = diagnostics.filter(item => item.status === "fail");
@@ -211,10 +213,10 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
 
   try {
     const tlsResult = await testLbankTls(host);
-    add("TLS", "pass", "اتصال TLS و اعتبار گواهی سرور تأیید شد.", { protocol: tlsResult.protocol, remoteAddress: tlsResult.remoteAddress, durationMs: tlsResult.durationMs });
+    add("TLS", "pass", "اتصال TLS و اعتبار گواهی سرور تأیید شد.", { protocol: tlsResult.protocol, remoteAddress: tlsResult.remoteAddress, durationMs: tlsResult.durationMs, timeoutMs: TLS_TIMEOUT_MS });
   } catch (error) {
     const failure = classifyTransportError(error);
-    add("TLS", "fail", failure.detail, { code: failure.code || null, category: failure.category });
+    add("TLS", "fail", failure.detail, { code: failure.code || null, category: failure.category, timeoutMs: TLS_TIMEOUT_MS });
     return { success: false, category: failure.category, summary: failure.detail, host, diagnostics };
   }
 
@@ -246,7 +248,7 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
     });
   } catch (error) {
     const failure = classifyTransportError(error);
-    add("پاسخ API خصوصی", "fail", failure.detail, { code: failure.code || null, category: failure.category, durationMs: Date.now() - apiStarted });
+    add("پاسخ API خصوصی", "fail", failure.detail, { code: failure.code || null, category: failure.category, durationMs: Date.now() - apiStarted, timeoutMs: PRIVATE_LBANK_TIMEOUT_MS });
     return { success: false, category: failure.category, summary: failure.detail, host, diagnostics };
   }
 
