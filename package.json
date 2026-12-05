@@ -1,0 +1,44 @@
+{
+  "name": "journal-trade",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Journal Trade desktop application",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "check": "node web/check.js",
+    "test:lbank": "node web/lbank-feed.test.js",
+    "test:providers": "node web/modules/bybit-feed.test.mjs && node web/modules/lbank-market-feed.test.mjs",
+    "build:win": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^26.0.12"
+  },
+  "build": {
+    "appId": "com.mhasanzare82.journaltrade",
+    "productName": "Journal Trade",
+    "asar": true,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "web/**/*",
+      "electron/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "artifactName": "Journal-Trade-Portable-${version}.${ext}"
+    },
+    "portable": {
+      "artifactName": "Journal-Trade-Portable-${version}.${ext}"
+    }
+  }
+}
