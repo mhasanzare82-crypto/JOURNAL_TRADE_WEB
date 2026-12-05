@@ -25,15 +25,19 @@ for (const file of [{ name: "app.js", source: app }, ...moduleFiles]) {
   }
 }
 new vm.Script(feed, { filename: "web/lbank-feed.js" });
-const bybitTest = spawnSync(process.execPath, ["web/modules/bybit-feed.test.mjs"], { encoding: "utf8" });
-if (bybitTest.status !== 0) throw new Error("Bybit feed tests failed: " + (bybitTest.stderr || bybitTest.stdout));
+for (const testFile of ["web/modules/bybit-feed.test.mjs", "web/modules/lbank-market-feed.test.mjs"]) {
+  const test = spawnSync(process.execPath, [testFile], { encoding: "utf8" });
+  if (test.status !== 0) throw new Error(testFile + " failed: " + (test.stderr || test.stdout));
+}
+const lbankTransportTest = spawnSync(process.execPath, ["web/lbank-feed.test.js"], { encoding: "utf8" });
+if (lbankTransportTest.status !== 0) throw new Error("LBank transport tests failed: " + (lbankTransportTest.stderr || lbankTransportTest.stdout));
 
 const all = [html, styles, feed, app, ...moduleFiles.map(file => file.source)].join("\n");
 for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
-  "localStorage", "getBybit", "getBiQuote", "lbankRequest",
+  "localStorage", "getBybit", "getLbank", "getBiQuote", "lbankRequest",
   "https://api.bybit.com/v5/market/tickers?category=spot", "retCode", "price24hPcnt",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "effectiveRefreshMs", "scheduleRefresh",
@@ -41,14 +45,14 @@ for (const required of [
 ]) {
   if (!all.includes(required)) throw new Error("Missing required implementation marker: " + required);
 }
-if (feed.includes("fetchAll") || feed.includes("/api/v3/market/tickers-full")) {
-  throw new Error("LBank ticker-price fetching must be removed; only chart REST transport may remain.");
+if (!feed.includes("fetchAll") || !feed.includes("/api/v3/market/tickers-full")) {
+  throw new Error("LBank public ticker provider is missing.");
 }
-if (!all.includes("Promise.allSettled([bybitFeed.getBybit(),getBiQuote()])")) {
-  throw new Error("Bybit and BiQuote must refresh independently.");
+if (!all.includes("Promise.allSettled([bybitFeed.getBybit(),lbankFeed.getLbank(),getBiQuote()])")) {
+  throw new Error("Bybit, LBank, and BiQuote must refresh independently.");
 }
-if (all.includes("getLbank") || all.includes("/api/v3/market/tickers-full")) {
-  throw new Error("LBank market-price integration remains in the application.");
+if (!all.includes("createLbankMarketFeed") || !all.includes("getLbank:lbankFeed.getLbank")) {
+  throw new Error("LBank must use its own cached provider adapter matching Bybit.");
 }
 if (all.includes("PRICE_REFRESH_MS") || all.includes("setInterval(refresh,5000)")) {
   throw new Error("Fixed refresh interval remains instead of the user setting.");
@@ -58,7 +62,7 @@ if (!all.includes("scheduleRefresh();persist()")) {
 }
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
-  "runMarketDiagnostics", "Bybit", "BiQuote", "قیمت معتبر"
+  "runMarketDiagnostics", "Bybit", "LBank", "BiQuote", "قیمت معتبر"
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
 }
@@ -249,7 +253,7 @@ if (!all.includes('width:min(100%,520px)') || !all.includes('نمونه قیمت
     !all.includes('نمایش با دقت انتخابی')) {
   throw new Error("Compact settings width and real-price preview are required.");
 }
-if (!all.includes('priceText: String(rawPrice)') || !all.includes('source: "Bybit"')) {
+if (!all.includes('priceText: String(rawPrice)') || !all.includes('source: "Bybit"') || !all.includes('source: "LBank Perpetual"')) {
   throw new Error("Bybit source decimal scale and source identity must be retained for grouping.");
 }
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
