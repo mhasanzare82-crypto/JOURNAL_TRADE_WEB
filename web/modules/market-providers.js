@@ -133,9 +133,9 @@ export function createPublicMarketProviders(options = {}) {
       const baseRaw = pair.slice(0, -suffix.length);
       const base = aliases[baseRaw] || aliases["X" + baseRaw] || baseRaw.replace(/^[XZ]/, "");
       const quote = suffix.replace(/^Z/, "");
-      const close = tick?.c?.[0], open = Number(tick?.o);
+      const close = tick?.c?.[0];
       output.push(record("Kraken", base + quote, close, quote, {
-        change24hPct: open > 0 ? (Number(close) / open - 1) * 100 : null,
+        change24hPct: null,
         volume24h: tick?.v?.[1]
       }));
     }
