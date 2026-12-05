@@ -25,13 +25,17 @@ for (const file of [{ name: "app.js", source: app }, ...moduleFiles]) {
   }
 }
 new vm.Script(feed, { filename: "web/lbank-feed.js" });
+for (const testFile of ["web/modules/bybit-feed.test.mjs", "web/modules/lbank-market-feed.test.mjs"]) {
+  const test = spawnSync(process.execPath, [testFile], { encoding: "utf8" });
+  if (test.status !== 0) throw new Error(testFile + " failed: " + (test.stderr || test.stdout));
+}
 
 const all = [html, styles, feed, app, ...moduleFiles.map(file => file.source)].join("\n");
 for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
-  "localStorage", "getLbank", "getBiQuote", "getCoinMarketCap", "lbankRequest",
+  "localStorage", "getBybit", "getLbank", "getBiQuote", "getCoinMarketCap", "lbankRequest",
   "GOLDUSDT", "item.c", "item.m",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
   "/api/v3/market/tickers-full", 'category: "linear"',
@@ -47,11 +51,11 @@ if (feed.includes("wss://") || feed.includes("WebSocket") ||
 if (!feed.includes('request(TICKERS_PATH, { category: "linear" }, config)')) {
   throw new Error("LBank must request all linear tickers in one API call.");
 }
-if (!all.includes("Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()])")) {
-  throw new Error("LBank and BiQuote must refresh independently.");
+if (!all.includes("Promise.allSettled([getBybit(),getLbank(),getBiQuote(),getCoinMarketCapCached()])")) {
+  throw new Error("Bybit, LBank, BiQuote, and CoinMarketCap must refresh independently.");
 }
 for (const required of [
-  'const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);',
+  'const [bybitResult,lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getBybit(),getLbank(),getBiQuote(),getCoinMarketCapCached()]);',
   'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
   'percent_change_1h', 'percent_change_24h', 'counts.set(s,(counts.get(s)||0)+1)',
   '300000', 'change1hPct', 'change24hPct',
@@ -59,8 +63,8 @@ for (const required of [
 ]) {
  if (!all.includes(required)) throw new Error("CoinMarketCap integration is incomplete: " + required);
 }
-if (all.includes("getBybit") || all.includes("bybit.com") || all.includes("Bybit Perpetual")) {
-  throw new Error("Bybit integration must not be added.");
+if (!all.includes("https://api.bybit.com/v5/market/tickers?category=spot") || !all.includes("createLbankMarketFeed")) {
+  throw new Error("Independent Bybit and LBank provider adapters are required.");
 }
 if (all.includes("PRICE_REFRESH_MS") || all.includes("setInterval(refresh,5000)")) {
   throw new Error("Fixed refresh interval remains instead of the user setting.");
@@ -70,8 +74,8 @@ if (!all.includes("scheduleRefresh();persist()")) {
 }
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
-  "runMarketDiagnostics", "Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCap()])",
-  'getLbank:marketFeed.getLbank', 'getBiQuote:marketFeed.getBiQuote',
+  "runMarketDiagnostics", "Promise.allSettled([getBybit({force:true}),getLbank({force:true}),getBiQuote(),getCoinMarketCap()])",
+  'getBybit:marketFeed.getBybit', 'getLbank:marketFeed.getLbank', 'getBiQuote:marketFeed.getBiQuote',
   'getCoinMarketCap:marketFeed.getCoinMarketCapCached', "BiQuote", "CoinMarketCap"
 ]) {
   if (!all.includes(required)) throw new Error("Missing independent diagnostic feature: " + required);
@@ -277,19 +281,19 @@ if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
 
 const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"', html.indexOf('<section id="marketPrices"')));
-for (const id of ["marketSourceTab-biquote","marketSourceTab-lbank","marketSourceTab-cmc","biquoteQuotesBody","lbankQuotesBody","coinMarketCapQuotesBody"]) {
+for (const id of ["marketSourceTab-bybit","marketSourceTab-biquote","marketSourceTab-lbank","marketSourceTab-cmc","bybitQuotesBody","biquoteQuotesBody","lbankQuotesBody","coinMarketCapQuotesBody"]) {
  if (!marketSection.includes(id)) throw new Error("Missing independent market source UI: " + id);
 }
 const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
 const marketFeed = moduleFiles.find(file => file.name === "market-feed.js")?.source || "";
-for (const marker of ["lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promise.allSettled","sorts[source.id]","valueForSort(item,key)"]) {
+for (const marker of ["bybitQuotes","lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promise.allSettled","sorts[source.id]","valueForSort(item,key)"]) {
  if (!(marketRenderer + marketFeed + app).includes(marker)) throw new Error("Independent market source implementation missing: " + marker);
 }
 if (!marketFeed.includes('source:"CoinMarketCap"') || !marketFeed.includes('price,priceText:String(usd.price)')) {
  throw new Error("CoinMarketCap must provide its own independent price records.");
 }
-if (!marketFeed.includes('S.quotes=[...(S.lbankQuotes||[]),...(S.biquoteQuotes||[]),...(S.coinMarketCapQuotes||[])]')) {
+if (!marketFeed.includes('S.quotes=[...(S.bybitQuotes||[]),...(S.lbankQuotes||[]),...(S.biquoteQuotes||[]),...(S.coinMarketCapQuotes||[])]')) {
  throw new Error("The trade quote cache must preserve independent records from all sources.");
 }
 if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
-console.log("PASS: independent BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
+console.log("PASS: independent Bybit, BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
