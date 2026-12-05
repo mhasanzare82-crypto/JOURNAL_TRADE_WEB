@@ -44,8 +44,8 @@ assert.match(main, /cfd\/openApi\/v1\/prv\/account/);
 assert.match(main, /buildV2Parameters/);
 assert.match(main, /timestamp: String\(serverTimestamp\)/);
 assert.match(main, /PRIVATE_LBANK_TIMEOUT_MS = 120000/);
-assert.match(main, /"signature_method": "HmacSHA256"/);
-assert.match(main, /"echostr"/);
+assert.match(main, /signature_method: "HmacSHA256"/);
+assert.match(main, /echostr/);
 assert.match(main, /return \{ payload, headers: response\.headers, status: response\.status \}/);
 assert.match(main, /Date\.now\(\)/);
 
