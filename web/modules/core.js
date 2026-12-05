@@ -37,7 +37,7 @@ export function createPersistence({KEY,S,num,now,ensureMarketCategoryState}) {
   try{
    const x=JSON.parse(localStorage.getItem(KEY)||"{}");
    if(Array.isArray(x.trades))S.trades=x.trades;
-   if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0);
+   if(Array.isArray(x.quotes))S.quotes=x.quotes.filter(q=>q&&q.symbol&&num(q.price)>0&&q.source!=="LBank Perpetual"&&q.source!=="LBank");
    S.settings=Object.assign(S.settings,x.settings||{});
    S.settings.precision=Math.max(0,Math.min(10,Number.isInteger(Number(S.settings.precision))?Number(S.settings.precision):2));
    if(!S.settings.precisionRules||typeof S.settings.precisionRules!=="object"||Array.isArray(S.settings.precisionRules))S.settings.precisionRules={};
