@@ -80,6 +80,7 @@ export function createLbankPrivateAccount({ $ }) {
     if (!result.encryptionAvailable) {
       $("lbankPrivateEnvironment").textContent = "رمزنگاری امن سیستم‌عامل در دسترس نیست؛ ذخیره کلیدها غیرفعال است.";
       $("lbankSaveAccount").disabled = true;
+      $("lbankNetworkTest").disabled = true;
       return;
     }
     activeAccountId = result.activeAccountId;
