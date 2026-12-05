@@ -52,25 +52,25 @@ export function createMarketFeed(deps) {
   return cmcCache.promise;
  }
  const sourceTasks=[
-  ["lbankQuotes", "LBank", getLbank],
-  ["biquoteQuotes", "BiQuote", getBiQuote],
-  ["coinMarketCapQuotes", "CoinMarketCap", getCoinMarketCapCached],
-  ["binanceQuotes", "Binance", publicProviders.getBinance],
-  ["bybitQuotes", "Bybit", publicProviders.getBybit],
-  ["okxQuotes", "OKX", publicProviders.getOKX],
-  ["krakenQuotes", "Kraken", publicProviders.getKraken],
-  ["coinbaseQuotes", "Coinbase", publicProviders.getCoinbase],
-  ["coinGeckoQuotes", "CoinGecko", publicProviders.getCoinGecko],
-  ["coinPaprikaQuotes", "CoinPaprika", publicProviders.getCoinPaprika],
-  ["cryptoCompareQuotes", "CryptoCompare", publicProviders.getCryptoCompare]
+  ["lbankQuotes", "LBank", getLbank, "lbank"],
+  ["biquoteQuotes", "BiQuote", getBiQuote, "biquote"],
+  ["coinMarketCapQuotes", "CoinMarketCap", getCoinMarketCapCached, "cmc"],
+  ["binanceQuotes", "Binance", publicProviders.getBinance, "binance"],
+  ["bybitQuotes", "Bybit", publicProviders.getBybit, "bybit"],
+  ["okxQuotes", "OKX", publicProviders.getOKX, "okx"],
+  ["krakenQuotes", "Kraken", publicProviders.getKraken, "kraken"],
+  ["coinbaseQuotes", "Coinbase", publicProviders.getCoinbase, "coinbase"],
+  ["coinGeckoQuotes", "CoinGecko", publicProviders.getCoinGecko, "coingecko"],
+  ["coinPaprikaQuotes", "CoinPaprika", publicProviders.getCoinPaprika, "coinpaprika"],
+  ["cryptoCompareQuotes", "CryptoCompare", publicProviders.getCryptoCompare, "cryptocompare"]
  ];
  async function refresh(){
   if(S.busy)return;S.busy=true;
   try{
-   const results=await Promise.allSettled(sourceTasks.map(([, ,get])=>get()));
+   const results=await Promise.allSettled(sourceTasks.map(([, ,get,id])=>S.settings.providerEnabled?.[id]===false?Promise.resolve(null):get()));
    results.forEach((result,index)=>{
     const [property,name]=sourceTasks[index];
-    if(result.status==="fulfilled")S[property]=result.value;
+    if(result.status==="fulfilled"&&Array.isArray(result.value))S[property]=result.value;
     else console.error(name+" refresh failed:",result.reason);
    });
    if(results[0].status==="fulfilled"){S.lbankSymbols=S.lbankQuotes.map(q=>q.symbol);S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError=""}
@@ -78,7 +78,7 @@ export function createMarketFeed(deps) {
    S.quotes=sourceTasks.flatMap(([property])=>S[property]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
    S.trades.filter(t=>t.status==="باز").forEach(t=>{const q=quote(t.symbol);if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+(q.priceKind||"Price")}});
    persist();render();
-   $("status").textContent=sourceTasks.map(([property,name],i)=>name+" "+(results[i].status==="fulfilled"?"✓ ("+(S[property]||[]).length+")":"✕")).join(" · ");
+   $("status").textContent=sourceTasks.map(([property,name],i)=>name+" "+(S.settings.providerEnabled?.[sourceTasks[i][3]]===false?"خاموش":results[i].status==="fulfilled"?"✓ ("+(S[property]||[]).length+")":"✕")).join(" · ");
   }catch(error){console.error("Price refresh failed:",error);$("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد: "+(error.message||error)}
   finally{S.busy=false;scheduleRefresh()}
  }
