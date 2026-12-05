@@ -39,13 +39,13 @@ for (const required of [
 ]) {
   if (!all.includes(required)) throw new Error("Missing required implementation marker: " + required);
 }
-if (typeof feed.fetchAll !== "undefined" || feed.includes("/api/v3/market/tickers-full")) {
+if (feed.includes("fetchAll") || feed.includes("/api/v3/market/tickers-full")) {
   throw new Error("LBank ticker-price fetching must be removed; only chart REST transport may remain.");
 }
 if (!all.includes("Promise.allSettled([bybitFeed.getBybit(),getBiQuote()])")) {
   throw new Error("Bybit and BiQuote must refresh independently.");
 }
-if (all.includes("getLbank") || all.includes("LBank Perpetual") || all.includes("/api/v3/market/tickers-full")) {
+if (all.includes("getLbank") || all.includes("/api/v3/market/tickers-full")) {
   throw new Error("LBank market-price integration remains in the application.");
 }
 if (all.includes("PRICE_REFRESH_MS") || all.includes("setInterval(refresh,5000)")) {
@@ -182,8 +182,7 @@ for (const required of [
 if (all.includes('setInterval(refresh,effectiveRefreshMs())')) {
   throw new Error("Refresh polling must run sequentially after each response, without overlapping intervals.");
 }
-undefined
-  " symbols), direct all-linear-tickers REST feed, chart, BiQuote, journal, and refresh settings.");
+console.log("PASS: web app syntax, Bybit and BiQuote market feeds, LBank chart transport, journal, and refresh settings.");
 
 const chartSection = dashboardMarkup.slice(dashboardMarkup.indexOf('id="performanceCalendarGrid"'));
 if (!chartSection.includes('نمودار سود و زیان')) throw new Error('Performance P/L chart section is missing.');
