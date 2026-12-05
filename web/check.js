@@ -292,4 +292,5 @@ if (!marketFeed.includes("S.quotes=sourceTasks.flatMap") || !marketFeed.includes
  throw new Error("The trade quote cache must preserve independent records from all eleven sources.");
 }
 if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
-if (!marketSection.includes("id=\"marketProviderManager\"") || !marketSection.includes("data-market-test=\"binance\"") || !marketSection.includes("data-market-test=\"cryptocompare\"")) throw new Error("Provider management and per-source connection controls are missing.");\nconsole.log("PASS: eleven independent market sources, provider toggles, individual tests, all-source diagnostics, and per-source sorting.");
+if (!marketSection.includes("id=\"marketProviderManager\"") || !marketSection.includes("data-market-test=\"binance\"") || !marketSection.includes("data-market-test=\"cryptocompare\"")) throw new Error("Provider management and per-source connection controls are missing.");
+console.log("PASS: eleven independent market sources, provider toggles, individual tests, all-source diagnostics, and per-source sorting.");
