@@ -1,6 +1,6 @@
 "use strict";
 
-const { app, BrowserWindow, ipcMain, net } = require("electron");
+const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
 
 const LBANK_ORIGIN = "https://openapi.lbank.com";
@@ -35,7 +35,7 @@ ipcMain.handle("market:lbank-request", async (_event, request) => {
 
   let response;
   try {
-    response = await net.fetch(request.url, {
+    response = await fetch(request.url, {
       method: "POST",
       headers,
       body: typeof request.body === "string" ? request.body : "{}",
