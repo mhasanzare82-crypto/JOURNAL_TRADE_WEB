@@ -75,7 +75,7 @@ export function createMarketFeed(deps) {
    });
    if(results[0].status==="fulfilled"){S.lbankSymbols=S.lbankQuotes.map(q=>q.symbol);S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError=""}
    else{S.lbankFailures=(S.lbankFailures||0)+1;S.lbankError=results[0].reason?.message||"دریافت قیمت از LBank ناموفق بود"}
-   S.quotes=sourceTasks.flatMap(([property])=>S[property]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
+   S.quotes=sourceTasks.filter(([, , ,id])=>S.settings.providerEnabled?.[id]!==false).flatMap(([property])=>S[property]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
    S.trades.filter(t=>t.status==="باز").forEach(t=>{const q=quote(t.symbol);if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+(q.priceKind||"Price")}});
    persist();render();
    $("status").textContent=sourceTasks.map(([property,name],i)=>name+" "+(S.settings.providerEnabled?.[sourceTasks[i][3]]===false?"خاموش":results[i].status==="fulfilled"?"✓ ("+(S[property]||[]).length+")":"✕")).join(" · ");
