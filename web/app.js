@@ -31,7 +31,7 @@ const accountPerformance=createAccountPerformance({$,S,num,fmt,fmtValue,openNet,
 const {renderStats,renderGoals,renderGoalRange}=accountPerformance;
 const settingsBackup=createSettingsBackup({$,S,num,esc,now,persist,scheduleRefresh,render,calc,detail,marketPriceGroups,renderStats});
 const {renderPrecisionSamples,bindSettingsBackup}=settingsBackup;
-const marketDiagnostics=createMarketDiagnostics({$,S,norm,renderQuotes,persist,esc,getBybit:marketFeed.getBybit,getBiQuote:marketFeed.getBiQuote});
+const marketDiagnostics=createMarketDiagnostics({$,S,norm,renderQuotes,persist,esc,getBybit:marketFeed.getBybit,getLbank:marketFeed.getLbank,getBiQuote:marketFeed.getBiQuote});
 const {runMarketDiagnostics}=marketDiagnostics;
 const navigation=createNavigation({$,render,renderTrades,renderHistory,report,renderPrecisionSamples});
 show=navigation.show;
@@ -44,5 +44,5 @@ function bind(){$("performancePrevMonth").onclick=()=>movePerformanceMonth(-1);$
 
 const lbankChart=createLbankChart({$,norm,esc,fmtValue,lbankRequest});
 
-function init(){load();S.quotes=S.quotes.filter(q=>q&&q.source!=="LBank Perpetual"&&q.source!=="LBank");bind();lbankChart.bind();["daily","weekly","monthly"].forEach(k=>{["Target","Actual"].forEach(s=>$(k+s).value=S.goals[k+s]);renderGoals(k)});$("symbols").innerHTML=[...new Set(S.trades.map(t=>t.symbol))].map(s=>"<option value='"+esc(s)+"'>").join("");render();refresh();scheduleRefresh();setInterval(renderQuotes,1000)}
+function init(){load();bind();lbankChart.bind();["daily","weekly","monthly"].forEach(k=>{["Target","Actual"].forEach(s=>$(k+s).value=S.goals[k+s]);renderGoals(k)});$("symbols").innerHTML=[...new Set(S.trades.map(t=>t.symbol))].map(s=>"<option value='"+esc(s)+"'>").join("");render();refresh();scheduleRefresh();setInterval(renderQuotes,1000)}
 init();
