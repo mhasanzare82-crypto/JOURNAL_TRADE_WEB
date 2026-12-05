@@ -31,9 +31,12 @@ jobs:
           cache: npm
       - name: Install dependencies
         run: npm install
+      - name: Generate LBank futures symbol manifest
+        run: node web/update-lbank-symbols.cjs
       - name: Validate application and provider tests
         run: |
           npm run check
+          npm run test:electron
           npm run test:lbank
           npm run test:providers
       - name: Build portable Windows executable
