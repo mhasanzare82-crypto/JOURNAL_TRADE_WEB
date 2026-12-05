@@ -51,7 +51,7 @@ if (!all.includes("Promise.allSettled(sourceTasks.map")) {
   throw new Error("All market providers must refresh independently.");
 }
 for (const required of [
-  'const results=await Promise.allSettled(sourceTasks.map(([, ,get])=>get()));',
+  'const results=await Promise.allSettled(sourceTasks.map(([, ,get,id])=>S.settings.providerEnabled?.[id]===false?Promise.resolve(null):get()));',
   'https://pro-api.coinmarketcap.com/public-api/v3/cryptocurrency/listings/latest',
   'percent_change_1h', 'percent_change_24h', 'counts.set(s,(counts.get(s)||0)+1)',
   '300000', 'change1hPct', 'change24hPct',
@@ -288,8 +288,8 @@ for (const marker of ["lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promi
 if (!marketFeed.includes('source:"CoinMarketCap"') || !marketFeed.includes('price,priceText:String(usd.price)')) {
  throw new Error("CoinMarketCap must provide its own independent price records.");
 }
-if (!marketFeed.includes("S.quotes=sourceTasks.flatMap")) {
+if (!marketFeed.includes("S.quotes=sourceTasks.flatMap") || !marketFeed.includes("S.settings.providerEnabled?.[id]===false")) {
  throw new Error("The trade quote cache must preserve independent records from all eleven sources.");
 }
 if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
-console.log("PASS: independent BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
+if (!marketSection.includes("id=\"marketProviderManager\"") || !marketSection.includes("data-market-test=\"binance\"") || !marketSection.includes("data-market-test=\"cryptocompare\"")) throw new Error("Provider management and per-source connection controls are missing.");\nconsole.log("PASS: eleven independent market sources, provider toggles, individual tests, all-source diagnostics, and per-source sorting.");
