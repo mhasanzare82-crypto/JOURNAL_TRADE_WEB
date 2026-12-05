@@ -74,7 +74,7 @@ function createWindow() {
   });
 
   win.once("ready-to-show", () => win.show());
-  win.loadFile(path.join(__dirname, "..", "web", "index.html"));
+  win.loadFile(path.join(__dirname, "..", "web", "electron.html"));
 }
 
 app.whenReady().then(() => {
