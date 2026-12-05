@@ -6,6 +6,7 @@ on:
       - feature/windows-electron-exe
       - feature/multi-source-market-providers-windows
       - feature/lbank-private-api-connection-phase1
+      - fix/lbank-connection-diagnostics
     paths:
       - "web/**"
       - "electron/**"
