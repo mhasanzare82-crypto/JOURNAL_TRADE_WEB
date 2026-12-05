@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const crypto = require("node:crypto");
 const { safeStorage } = require("electron");
-const { signGet } = require("./lbank-private.cjs");
+const { buildV2Parameters, buildV2Url } = require("./lbank-private.cjs");
 
 const HOST = "127.0.0.1";
 const PORT = 41739;
@@ -49,24 +49,20 @@ function isAllowedLbankRequest(rawUrl, method) {
 }
 
 
-const PRIVATE_LBANK_ORIGIN = "https://openapi.lbank.com";
+const PRIVATE_LBANK_ORIGIN = "https://lbkperp.lbank.com";
 const PRIVATE_LBANK_TIMEOUT_MS = 15000;
-const PRIVATE_LBANK_PATHS = new Set(["/api/v3/position/list"]);
+const PRIVATE_LBANK_PATHS = new Set(["/cfd/openApi/v1/pub/getTime", "/cfd/openApi/v1/prv/account"]);
 const VAULT_FILE = path.join(app.getPath("userData"), "lbank-accounts.vault");
 
 function assertTrustedTradingSender(event) {
   const senderUrl = event.senderFrame && event.senderFrame.url || "";
-  if (!senderUrl.startsWith(`http://${HOST}:${PORT}/`)) {
-    throw new Error("درخواست کابین معاملات از مبدأ غیرمجاز رد شد.");
-  }
+  if (!senderUrl.startsWith(`http://${HOST}:${PORT}/`)) throw new Error("درخواست کابین معاملات از مبدأ غیرمجاز رد شد.");
 }
 
 async function readLbankVault() {
   if (!fs.existsSync(VAULT_FILE)) return { version: 1, activeAccountId: null, accounts: [] };
   if (!safeStorage.isEncryptionAvailable()) throw new Error("رمزنگاری امن ویندوز در دسترس نیست؛ مخزن کلیدها باز نشد.");
-  const encrypted = await fs.promises.readFile(VAULT_FILE);
-  const decoded = safeStorage.decryptString(encrypted);
-  const vault = JSON.parse(decoded);
+  const vault = JSON.parse(safeStorage.decryptString(await fs.promises.readFile(VAULT_FILE)));
   if (!vault || vault.version !== 1 || !Array.isArray(vault.accounts)) throw new Error("ساختار مخزن حساب LBank معتبر نیست.");
   return vault;
 }
@@ -74,14 +70,13 @@ async function readLbankVault() {
 async function writeLbankVault(vault) {
   if (!safeStorage.isEncryptionAvailable()) throw new Error("رمزنگاری امن ویندوز در دسترس نیست؛ کلیدها ذخیره نشدند.");
   await fs.promises.mkdir(path.dirname(VAULT_FILE), { recursive: true });
-  const encrypted = safeStorage.encryptString(JSON.stringify(vault));
   const tempFile = VAULT_FILE + ".tmp";
-  await fs.promises.writeFile(tempFile, encrypted, { mode: 0o600 });
+  await fs.promises.writeFile(tempFile, safeStorage.encryptString(JSON.stringify(vault)), { mode: 0o600 });
   await fs.promises.rename(tempFile, VAULT_FILE);
 }
 
 function publicAccount(account, activeAccountId) {
-  return { id: account.id, name: account.name, apiKeyHint: account.apiKey.slice(0, 4) + "…" + account.apiKey.slice(-4), active: account.id === activeAccountId, signatureMethod: "HmacSHA256" };
+  return { id: account.id, name: account.name, apiKeyHint: account.apiKey.slice(0, 4) + "…" + account.apiKey.slice(-4), active: account.id === activeAccountId, signatureMethod: "HmacSHA256", apiVersion: "V2" };
 }
 
 ipcMain.handle("lbank-private:list-accounts", async (event) => {
@@ -97,7 +92,7 @@ ipcMain.handle("lbank-private:save-account", async (event, input) => {
   if (apiKey.length < 8 || apiKey.length > 256 || secretKey.length < 8 || secretKey.length > 512) throw new Error("طول API Key یا Secret Key معتبر نیست.");
   const vault = await readLbankVault();
   const id = crypto.randomUUID();
-  vault.accounts.push({ id, name, apiKey, secretKey, createdAt: new Date().toISOString() });
+  vault.accounts.push({ id, name, apiKey, secretKey, createdAt: new Date().toISOString(), apiVersion: "V2" });
   if (!vault.activeAccountId) vault.activeAccountId = id;
   await writeLbankVault(vault);
   return { account: publicAccount(vault.accounts[vault.accounts.length - 1], vault.activeAccountId), activeAccountId: vault.activeAccountId };
@@ -121,43 +116,63 @@ ipcMain.handle("lbank-private:delete-account", async (event, accountId) => {
   return { activeAccountId: vault.activeAccountId, accounts: vault.accounts.map(a => publicAccount(a, vault.activeAccountId)) };
 });
 
+async function fetchLbankV2Json(url, options = {}) {
+  let response;
+  try {
+    response = await fetch(url, { ...options, signal: AbortSignal.timeout(PRIVATE_LBANK_TIMEOUT_MS) });
+  } catch (error) {
+    if (error && error.name === "TimeoutError") throw new Error("مهلت اتصال به سرور LBank V2 پس از ۱۵ ثانیه پایان یافت.");
+    const cause = error && error.cause;
+    const code = cause && (cause.code || cause.errno);
+    throw new Error("ارتباط امن با سرور LBank V2 برقرار نشد" + (code ? " (" + code + ")" : "") + ": " + String(error && error.message || error));
+  }
+  const text = await response.text();
+  let payload;
+  try { payload = JSON.parse(text); } catch { throw new Error("پاسخ سرور LBank JSON معتبر نیست (HTTP " + response.status + ")."); }
+  if (!response.ok) throw new Error("سرور LBank پاسخ HTTP " + response.status + " برگرداند.");
+  return payload;
+}
+
 ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
   assertTrustedTradingSender(event);
   const vault = await readLbankVault();
   const account = vault.accounts.find(a => a.id === accountId);
   if (!account) throw new Error("حساب موردنظر پیدا نشد.");
-  const pathName = "/api/v3/position/list";
-  if (!PRIVATE_LBANK_PATHS.has(pathName)) throw new Error("مسیر تست API خصوصی در فهرست مجاز نیست.");
-  const query = "category=linear&limit=1&symbol=BTCUSDT";
-  const timestamp = (BigInt(Date.now()) * 1000000n + (process.hrtime.bigint() % 1000000n)).toString();
-  const nonce = crypto.randomBytes(16).toString("hex");
-  const headers = signGet({ apiKey: account.apiKey, secretKey: account.secretKey, path: pathName, query, timestamp, nonce });
-  let response;
-  try {
-    response = await fetch(PRIVATE_LBANK_ORIGIN + pathName + "?" + query, { method: "GET", headers, signal: AbortSignal.timeout(PRIVATE_LBANK_TIMEOUT_MS) });
-  } catch (error) {
-    if (error && error.name === "TimeoutError") throw new Error("آزمایش اتصال LBank پس از ۱۵ ثانیه متوقف شد.");
-    throw new Error("ارتباط امن با LBank برقرار نشد: " + String(error && error.message || error));
+
+  // V2 contract API: obtain exchange milliseconds timestamp first.
+  const timePath = "/cfd/openApi/v1/pub/getTime";
+  if (!PRIVATE_LBANK_PATHS.has(timePath)) throw new Error("مسیر دریافت زمان در فهرست مجاز نیست.");
+  const timePayload = await fetchLbankV2Json(PRIVATE_LBANK_ORIGIN + timePath);
+  const serverTimestamp = Number(timePayload && (timePayload.ts || timePayload.data && (timePayload.data.timestamp || timePayload.data.ts)));
+  if (!Number.isSafeInteger(serverTimestamp) || serverTimestamp <= 0) throw new Error("زمان معتبر از سرور LBank V2 دریافت نشد؛ اتصال عمومی برقرار است اما تست خصوصی متوقف شد.");
+
+  // Read-only private account probe documented by LBank contract API.
+  const privatePath = "/cfd/openApi/v1/prv/account";
+  if (!PRIVATE_LBANK_PATHS.has(privatePath)) throw new Error("مسیر تست خصوصی در فهرست مجاز نیست.");
+  const echostr = crypto.randomBytes(20).toString("hex");
+  const params = buildV2Parameters({
+    apiKey: account.apiKey,
+    secretKey: account.secretKey,
+    path: privatePath,
+    params: { asset: "USDT", productGroup: "SwapU" },
+    timestamp: String(serverTimestamp),
+    echostr
+  });
+  const url = buildV2Url(PRIVATE_LBANK_ORIGIN, privatePath, params);
+  const payload = await fetchLbankV2Json(url, { method: "GET", headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" } });
+  const success = payload && (payload.success === true || payload.result === true || payload.result === "true" || Number(payload.error_code) === 0);
+  if (!success) {
+    const code = payload && payload.error_code;
+    const message = payload && (payload.msg || payload.message) || "پاسخ احراز هویت موفق نبود.";
+    throw new Error("تست API خصوصی LBank V2 ناموفق بود" + (code !== undefined ? " (کد " + code + ")" : "") + ": " + message);
   }
-  const payload = await response.json().catch(() => null);
-  if (!response.ok || !payload || payload.code !== 200) {
-    const code = payload && payload.code;
-    const message = payload && (payload.message || payload.msg) || ("HTTP " + response.status);
-    throw new Error("آزمایش API خصوصی ناموفق بود" + (code ? " (کد " + code + ")" : "") + ": " + message);
-  }
-  const data = payload.data || {};
-  const positions = Array.isArray(data.perpetualPositions) ? data.perpetualPositions : [];
-  const first = positions[0] || null;
   return {
     success: true,
-    apiVersion: "V3",
-    product: "linear perpetual",
+    apiVersion: "V2",
+    product: "Perpetual Futures (SwapU)",
     privateReadPermission: true,
-    tradePermission: "not_verified",
-    positionCount: positions.length,
-    positionMode: first && Number.isInteger(Number(first.positionMode)) ? Number(first.positionMode) : null,
-    marginMode: first && ["CROSS", "ISOLATED"].includes(first.accountMode) ? first.accountMode : null,
-    note: "دسترسی خواندن API خصوصی تأیید شد؛ مجوز معامله از طریق درخواست بدون سفارش قابل اثبات نیست و باید در پنل API صرافی بررسی شود."
+    tradePermission: "configured_in_lbank_api",
+    note: "احراز هویت خصوصی V2 و دسترسی خواندن حساب تأیید شد؛ هیچ سفارشی ارسال نشده است."
   };
 });
 
