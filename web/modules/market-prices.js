@@ -24,6 +24,16 @@ export function createMarketPrices(deps) {
   $("marketCategoryList").innerHTML=groups.map(g=>"<div class='market-category-chip' style='--category-color:"+esc(g.color)+"'><i class='category-dot'></i><span>"+esc(g.name)+"</span><span class='category-count'>"+(counts.get(g.id)||0).toLocaleString("fa-IR")+" نماد</span><button type='button' class='ghost' data-market-category-action='edit' data-market-category-id='"+esc(g.id)+"'>ویرایش</button><button type='button' class='bad' data-market-category-action='delete' data-market-category-id='"+esc(g.id)+"'>حذف</button></div>").join("")||"<div class='empty'>"+(state.groups.length?"دسته‌ای با این نام پیدا نشد.":"هنوز دسته‌ای ایجاد نشده است.")+"</div>";
   const filter=$("marketCategoryFilter"),previous=filter.value;filter.innerHTML="<option value='all'>همه نمادها</option><option value='uncategorized'>بدون دسته‌بندی</option>"+state.groups.map(g=>"<option value='"+esc(g.id)+"'>"+esc(g.name)+"</option>").join("");filter.value=[...filter.options].some(o=>o.value===previous)?previous:"all";
  }
+ function renderProviderManager(){
+  const host=$("marketProviderManager");if(!host)return;
+  const enabled=S.settings.providerEnabled||{};
+  host.innerHTML=sources.map(source=>"<label class='market-provider-toggle'><input type='checkbox' data-provider-enabled='"+esc(source.id)+"' "+(enabled[source.id]===false?"":"checked")+"><span>"+esc(source.label)+"</span></label>").join("");
+  host.querySelectorAll("[data-provider-enabled]").forEach(input=>input.onchange=()=>{
+   S.settings.providerEnabled=S.settings.providerEnabled||{};
+   S.settings.providerEnabled[input.dataset.providerEnabled]=input.checked;
+   persist();
+  });
+ }
  function valueForSort(item,key){if(key==="symbol")return String(item.symbol||"");if(key==="description")return String(item.description||"");if(key==="source")return String(item.source||"");if(key==="price")return Number(item.price);if(key==="change1h")return item.change1hPct==null?null:Number(item.change1hPct);if(key==="change24h")return item.change24hPct==null?null:Number(item.change24hPct);return null}
  function percentCell(v){if(v===null||v===undefined||!Number.isFinite(Number(v)))return "<span class='muted'>—</span>";const n=Number(v),sign=n>0?"+":"";return "<span class='num "+(n>0?"pos":n<0?"neg":"")+"'>"+sign+n.toLocaleString("fa-IR",{maximumFractionDigits:2})+"٪</span>"}
  function renderSource(source){
@@ -55,5 +65,5 @@ export function createMarketPrices(deps) {
   renderMarketCategoryManager();
  }
  function marketPriceGroups(){const groups=new Map();[...sources.flatMap(source=>S[source.rows]||[])].filter(q=>q&&q.symbol&&num(q.price)>0).forEach(q=>{const shape=priceShape(q.price,q.priceText);if(!shape)return;if(!groups.has(shape.key))groups.set(shape.key,{...shape,assets:[]});groups.get(shape.key).assets.push({symbol:q.symbol,price:q.price,priceText:q.priceText||String(q.price)})});return [...groups.values()].sort((a,b)=>a.integerDigits-b.integerDigits||a.fractionDigits-b.fractionDigits)}
- return {renderQuotes,bindMarketCategories,renderMarketCategoryManager,marketPriceGroups};
+ return {renderQuotes,bindMarketCategories,renderMarketCategoryManager,renderProviderManager,marketPriceGroups};
 }
