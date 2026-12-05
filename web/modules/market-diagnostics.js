@@ -23,7 +23,7 @@ export function createMarketDiagnostics(deps) {
    const data=await get({force:true});
    if(!Array.isArray(data)||!data.length)throw new Error("هیچ قیمت معتبری دریافت نشد.");
    S[property]=data;
-   S.quotes=sources.flatMap(([key])=>S[key]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
+   S.quotes=sources.filter(([, , ,id])=>S.settings.providerEnabled?.[id]!==false).flatMap(([key])=>S[key]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
    persist();renderQuotes();
    host.innerHTML="<b style='color:var(--g)'>✓ "+esc(name)+" متصل است</b><div>"+data.length+" قیمت معتبر دریافت شد.</div>";
   }catch(error){
@@ -39,7 +39,7 @@ export function createMarketDiagnostics(deps) {
    const [property]=sources[index];
    if(result.status==="fulfilled")S[property]=result.value;
   });
-  S.quotes=sources.flatMap(([property])=>S[property]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
+  S.quotes=sources.filter(([, , ,id])=>S.settings.providerEnabled?.[id]!==false).flatMap(([property])=>S[property]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
   const lbank=results[0];
   if(lbank.status==="fulfilled"){S.lbankSymbols=S.lbankQuotes.map(x=>x.symbol);S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError=""}
   else{S.lbankFailures=(S.lbankFailures||0)+1;S.lbankError=lbank.reason?.message||"خطای نامشخص"}
