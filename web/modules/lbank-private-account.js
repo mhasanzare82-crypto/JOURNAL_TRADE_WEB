@@ -32,7 +32,7 @@ export function createLbankPrivateAccount({ $ }) {
       badge.textContent = account.active ? "حساب فعال" : "ذخیره‌شده";
       heading.append(title, badge);
       const hint = document.createElement("small");
-      hint.textContent = "API Key: " + account.apiKeyHint + " · HmacSHA256";
+      hint.textContent = "API Key: " + account.apiKeyHint + " · HmacSHA256 · V2";
       const actions = document.createElement("div");
       actions.className = "actions";
       actions.style.marginTop = "8px";
@@ -94,7 +94,7 @@ export function createLbankPrivateAccount({ $ }) {
       const result = await bridge.testConnection(accountId);
       const positionMode = result.positionMode === 0 ? "One-Way" : result.positionMode === 3 ? "Hedge" : "در پاسخ موجود نبود";
       const marginMode = result.marginMode || "در پاسخ موجود نبود";
-      status("اتصال خصوصی موفق؛ API V3؛ بازار Linear Futures؛ مجوز خواندن تأیید شد؛ تعداد موقعیت‌های برگشتی: " + result.positionCount + "؛ حالت موقعیت: " + positionMode + "؛ مارجین: " + marginMode + ". مجوز معامله باید در پنل API صرافی بررسی شود.");
+      status("اتصال خصوصی موفق؛ API V2؛ بازار Linear Futures؛ مجوز خواندن تأیید شد؛ تعداد موقعیت‌های برگشتی: " + result.positionCount + "؛ حالت موقعیت: " + positionMode + "؛ مارجین: " + marginMode + ". مجوز معامله باید در پنل API صرافی بررسی شود.");
     } catch (error) {
       status(error.message || String(error), true);
     }
