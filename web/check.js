@@ -281,12 +281,12 @@ if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
 
 const marketSection = html.slice(html.indexOf('<section id="marketPrices"'), html.indexOf('<section id="open"', html.indexOf('<section id="marketPrices"')));
-for (const id of ["marketSourceTab-biquote","marketSourceTab-lbank","marketSourceTab-cmc","biquoteQuotesBody","lbankQuotesBody","coinMarketCapQuotesBody"]) {
+for (const id of ["marketSourceTab-bybit","marketSourceTab-biquote","marketSourceTab-lbank","marketSourceTab-cmc","bybitQuotesBody","biquoteQuotesBody","lbankQuotesBody","coinMarketCapQuotesBody"]) {
  if (!marketSection.includes(id)) throw new Error("Missing independent market source UI: " + id);
 }
 const marketRenderer = moduleFiles.find(file => file.name === "market-prices.js")?.source || "";
 const marketFeed = moduleFiles.find(file => file.name === "market-feed.js")?.source || "";
-for (const marker of ["lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promise.allSettled","sorts[source.id]","valueForSort(item,key)"]) {
+for (const marker of ["bybitQuotes","lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promise.allSettled","sorts[source.id]","valueForSort(item,key)"]) {
  if (!(marketRenderer + marketFeed + app).includes(marker)) throw new Error("Independent market source implementation missing: " + marker);
 }
 if (!marketFeed.includes('source:"CoinMarketCap"') || !marketFeed.includes('price,priceText:String(usd.price)')) {
@@ -296,4 +296,4 @@ if (!marketFeed.includes('S.quotes=[...(S.bybitQuotes||[]),...(S.lbankQuotes||[]
  throw new Error("The trade quote cache must preserve independent records from all sources.");
 }
 if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
-console.log("PASS: independent BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
+console.log("PASS: independent Bybit, BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
