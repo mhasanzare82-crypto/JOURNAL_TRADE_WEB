@@ -188,8 +188,8 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
     apiVersion: "V2",
     product: "Perpetual Futures (SwapU)",
     privateReadPermission: true,
-    tradePermission: "configured_in_lbank_api",
-    note: "احراز هویت خصوصی V2 و دسترسی خواندن حساب تأیید شد؛ هیچ سفارشی ارسال نشده است."
+    tradePermission: "not_verified",
+    note: "احراز هویت خصوصی V2 و دسترسی خواندن حساب تأیید شد؛ مجوز ثبت سفارش جداگانه باید در پنل LBank بررسی شود. هیچ سفارشی ارسال نشده است."
   };
 });
 
