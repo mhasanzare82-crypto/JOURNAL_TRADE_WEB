@@ -169,11 +169,11 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
   const privateResponse = await fetchLbankV2Json(url, {
     method: "GET",
     headers: {
-      "Accept": "application/json",
+      Accept: "application/json",
       "Content-Type": "application/json",
-      "timestamp": String(serverTimestamp),
-      "signature_method": "HmacSHA256",
-      "echostr"
+      timestamp: String(serverTimestamp),
+      signature_method: "HmacSHA256",
+      echostr: echostr
     }
   });
   const payload = privateResponse.payload;
