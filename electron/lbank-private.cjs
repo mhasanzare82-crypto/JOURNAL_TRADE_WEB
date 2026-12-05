@@ -8,8 +8,9 @@ function canonicalQueryString(rawQuery) {
   return raw.split("&").sort((a, b) => {
     const [ak, ...av] = a.split("=");
     const [bk, ...bv] = b.split("=");
-    const keyOrder = ak.localeCompare(bk, "en", { sensitivity: "variant" });
-    return keyOrder || av.join("=").localeCompare(bv.join("="), "en", { sensitivity: "variant" });
+    const left = av.join("="), right = bv.join("=");
+    const keyOrder = ak < bk ? -1 : ak > bk ? 1 : 0;
+    return keyOrder || (left < right ? -1 : left > right ? 1 : 0);
   }).join("&");
 }
 
