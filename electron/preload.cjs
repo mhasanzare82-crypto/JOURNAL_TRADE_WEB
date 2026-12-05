@@ -11,7 +11,8 @@ contextBridge.exposeInMainWorld("lbankPrivate", Object.freeze({
   }),
   setActiveAccount: (id) => ipcRenderer.invoke("lbank-private:set-active-account", String(id || "")),
   deleteAccount: (id) => ipcRenderer.invoke("lbank-private:delete-account", String(id || "")),
-  testConnection: (id) => ipcRenderer.invoke("lbank-private:test-connection", String(id || ""))
+  testConnection: (id) => ipcRenderer.invoke("lbank-private:test-connection", String(id || "")),
+  testNetwork: () => ipcRenderer.invoke("lbank-private:network-diagnostics")
 }));
 
 contextBridge.exposeInMainWorld("marketDesktop", Object.freeze({
