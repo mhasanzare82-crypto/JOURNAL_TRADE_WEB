@@ -31,7 +31,7 @@ export function createMarketPrices(deps) {
   host.querySelectorAll("[data-provider-enabled]").forEach(input=>input.onchange=()=>{
    S.settings.providerEnabled=S.settings.providerEnabled||{};
    S.settings.providerEnabled[input.dataset.providerEnabled]=input.checked;
-   persist();
+   persist();refresh();
   });
  }
  function valueForSort(item,key){if(key==="symbol")return String(item.symbol||"");if(key==="description")return String(item.description||"");if(key==="source")return String(item.source||"");if(key==="price")return Number(item.price);if(key==="change1h")return item.change1hPct==null?null:Number(item.change1hPct);if(key==="change24h")return item.change24hPct==null?null:Number(item.change24hPct);return null}
