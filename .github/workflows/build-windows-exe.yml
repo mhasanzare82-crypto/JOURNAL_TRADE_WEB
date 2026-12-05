@@ -45,8 +45,8 @@ jobs:
       - name: Validate existing web application
         run: npm run check:web
 
-      - name: Check Electron main process syntax
-        run: node --check electron/main.cjs
+      - name: Validate Electron IPC and desktop security
+        run: npm run check:desktop
 
       - name: Build Windows installer and portable executable
         run: npm run dist:win
