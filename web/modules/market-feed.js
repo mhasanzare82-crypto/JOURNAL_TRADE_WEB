@@ -59,7 +59,7 @@ export function createMarketFeed(deps) {
  let cmcCache={data:null,expiresAt:0,promise:null,nextAllowedAt:0,failures:0,lastError:""};
  async function getCoinMarketCapCached({force=false}={}){
   const time=Date.now();
-  if(!force&&cmcCache.data&&time<cmcCache.expiresAt)return cmcCache.data;
+  if(cmcCache.data&&time<cmcCache.expiresAt)return cmcCache.data;
   if(cmcCache.promise)return cmcCache.promise;
   if(time<cmcCache.nextAllowedAt){
    if(cmcCache.data)return cmcCache.data;
