@@ -10,7 +10,7 @@ const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
 assert.match(main, /contextIsolation|contextIsolation/);
 assert.match(main, /nodeIntegration:\s*false/);
 assert.match(main, /sandbox:\s*true/);
-assert.match(main, /net\.fetch\(request\.url/);
+assert.match(main, /await fetch\\(request\\.url/);
 assert.match(main, /LBANK_ORIGIN\s*=\s*"https:\/\/openapi\.lbank\.com"/);
 assert.match(main, /LBANK_PATHS\.has\(url\.pathname\)/);
 assert.match(preload, /contextBridge\.exposeInMainWorld\("marketDesktop"/);
