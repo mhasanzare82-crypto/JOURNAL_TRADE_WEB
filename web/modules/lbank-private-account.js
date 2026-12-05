@@ -97,7 +97,7 @@ export function createLbankPrivateAccount({ $ }) {
     root.append(heading);
     const host = document.createElement("p");
     host.className = "muted small";
-    host.textContent = "سرور بررسی‌شده: " + (result.host || "نامشخص") + " · دسته خطا: " + (result.category || "بدون خطا");
+    host.textContent = "سرور بررسی‌شده: " + (result.host || "هر دو دامنه LBank") + " · دسته خطا: " + (result.category || "بدون خطا");
     root.append(host);
     const list = document.createElement("ol");
     list.className = "diagnostic-steps";
@@ -130,6 +130,21 @@ export function createLbankPrivateAccount({ $ }) {
       ? "اتصال خواندن خصوصی تأیید شد. این آزمایش هیچ سفارشی ثبت نمی‌کند؛ مجوز معامله جداگانه قابل اثبات نیست."
       : "نتیجه: " + (result.summary || "خطای نامشخص");
     root.append(summary);
+  }
+
+  async function testNetwork() {
+    status("آزمایش شبکه بدون نیاز به API Key یا Secret Key در حال اجراست…");
+    const report = $("lbankDiagnosticReport");
+    if (report) report.textContent = "در حال بررسی DNS، TLS و HTTP برای دو دامنه LBank…";
+    try {
+      const result = await bridge.testNetwork();
+      renderDiagnostics(result);
+      status(result.summary || "آزمایش شبکه پایان یافت.", !result.success);
+    } catch (error) {
+      const message = error.message || String(error);
+      status(message, true);
+      if (report) report.textContent = "آزمایش شبکه در خود برنامه با خطا متوقف شد: " + message;
+    }
   }
 
   async function testAccount(accountId) {
@@ -180,6 +195,7 @@ export function createLbankPrivateAccount({ $ }) {
       $("lbankSaveAccount").disabled = true;
       return;
     }
+    $("lbankNetworkTest").addEventListener("click", testNetwork);
     $("lbankSaveAccount").addEventListener("click", saveAccount);
     refreshAccounts().catch(error => status(error.message || String(error), true));
   }
