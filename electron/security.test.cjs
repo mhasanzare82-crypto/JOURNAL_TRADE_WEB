@@ -42,5 +42,11 @@ console.log("PASS: Electron LBank IPC allowlist, encrypted credential vault, pri
 assert.match(main, /https:\/\/lbkperp\.lbank\.com/);
 assert.match(main, /cfd\/openApi\/v1\/prv\/account/);
 assert.match(main, /buildV2Parameters/);
+assert.match(main, /"timestamp": String\(serverTimestamp\)/);
+assert.match(main, /"signature_method": "HmacSHA256"/);
+assert.match(main, /"echostr"/);
+assert.match(main, /return \{ payload, headers: response\.headers, status: response\.status \}/);
+assert.match(main, /Date\.now\(\)/);
+
 assert.match(fs.readFileSync("electron/lbank-private.cjs", "utf8"), /createHash\("md5"\)/);
 assert.match(fs.readFileSync("electron/lbank-private.cjs", "utf8"), /createHmac\("sha256"/);
