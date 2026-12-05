@@ -36,7 +36,11 @@
   <div class="row market-category-tools"><input id="marketCategorySearch" type="search" placeholder="جست‌وجوی نام دسته‌بندی…" style="max-width:320px"><span class="muted small">از «ویرایش» برای تغییر نام و رنگ یا «حذف» برای پاک‌کردن دسته استفاده کن.</span></div>
   <div id="marketCategoryList" class="market-category-list"><div class="empty">هنوز دسته‌ای ایجاد نشده است.</div></div>
  </section>
- <div class="row market-category-filter-row"><div class="field"><label for="marketCategoryFilter">فیلتر دسته‌بندی</label><select id="marketCategoryFilter"><option value="all">همه نمادها</option><option value="uncategorized">بدون دسته‌بندی</option></select></div><span class="muted small">دسته هر نماد را مستقیماً از ستون «دسته‌بندی» انتخاب کن.</span></div>
+ <section class="market-category-manager" aria-label="مدیریت منابع قیمت">
+ <div class="row"><strong>مدیریت منابع قیمت</strong><span class="muted small">هر منبع را مستقل فعال یا غیرفعال کن؛ غیرفعال‌کردن، داده‌های قبلی آن را حذف نمی‌کند.</span></div>
+ <div id="marketProviderManager" class="market-provider-manager"></div>
+</section>
+<div class="row market-category-filter-row"><div class="field"><label for="marketCategoryFilter">فیلتر دسته‌بندی</label><select id="marketCategoryFilter"><option value="all">همه نمادها</option><option value="uncategorized">بدون دسته‌بندی</option></select></div><span class="muted small">دسته هر نماد را مستقیماً از ستون «دسته‌بندی» انتخاب کن.</span></div>
  <div class="market-source-tabs" role="tablist" aria-label="منابع قیمت بازار">
  <button id="marketSourceTab-biquote" class="active" type="button" role="tab">BiQuote <span id="count-biquote" class="small muted">۰</span></button>
  <button id="marketSourceTab-lbank" class="" type="button" role="tab">LBank <span id="count-lbank" class="small muted">۰</span></button>
