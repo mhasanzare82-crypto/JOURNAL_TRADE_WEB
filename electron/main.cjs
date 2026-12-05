@@ -130,7 +130,7 @@ async function fetchLbankV2Json(url, options = {}) {
   let payload;
   try { payload = JSON.parse(text); } catch { throw new Error("پاسخ سرور LBank JSON معتبر نیست (HTTP " + response.status + ")."); }
   if (!response.ok) throw new Error("سرور LBank پاسخ HTTP " + response.status + " برگرداند.");
-  return payload;
+  return { payload, headers: response.headers, status: response.status };
 }
 
 ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
@@ -142,9 +142,16 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
   // V2 contract API: obtain exchange milliseconds timestamp first.
   const timePath = "/cfd/openApi/v1/pub/getTime";
   if (!PRIVATE_LBANK_PATHS.has(timePath)) throw new Error("مسیر دریافت زمان در فهرست مجاز نیست.");
-  const timePayload = await fetchLbankV2Json(PRIVATE_LBANK_ORIGIN + timePath);
-  const serverTimestamp = Number(timePayload && (timePayload.ts || timePayload.data && (timePayload.data.timestamp || timePayload.data.ts)));
-  if (!Number.isSafeInteger(serverTimestamp) || serverTimestamp <= 0) throw new Error("زمان معتبر از سرور LBank V2 دریافت نشد؛ اتصال عمومی برقرار است اما تست خصوصی متوقف شد.");
+  const timeResponse = await fetchLbankV2Json(PRIVATE_LBANK_ORIGIN + timePath);
+  const timePayload = timeResponse.payload;
+  const responseDate = timeResponse.headers && timeResponse.headers.get("date");
+  const headerTimestamp = responseDate ? Date.parse(responseDate) : NaN;
+  const bodyTimestamp = Number(timePayload && (timePayload.ts || timePayload.timestamp || timePayload.data && (timePayload.data.timestamp || timePayload.data.ts)));
+  // LBank's published getTime response example has an empty data object. Prefer a server timestamp when present,
+  // then the HTTP Date header, and finally the local millisecond clock.
+  const serverTimestamp = Number.isSafeInteger(bodyTimestamp) && bodyTimestamp > 0
+    ? bodyTimestamp
+    : Number.isFinite(headerTimestamp) && headerTimestamp > 0 ? headerTimestamp : Date.now();
 
   // Read-only private account probe documented by LBank contract API.
   const privatePath = "/cfd/openApi/v1/prv/account";
@@ -159,7 +166,17 @@ ipcMain.handle("lbank-private:test-connection", async (event, accountId) => {
     echostr
   });
   const url = buildV2Url(PRIVATE_LBANK_ORIGIN, privatePath, params);
-  const payload = await fetchLbankV2Json(url, { method: "GET", headers: { "Accept": "application/json", "Content-Type": "application/x-www-form-urlencoded" } });
+  const privateResponse = await fetchLbankV2Json(url, {
+    method: "GET",
+    headers: {
+      "Accept": "application/json",
+      "Content-Type": "application/json",
+      "timestamp": String(serverTimestamp),
+      "signature_method": "HmacSHA256",
+      "echostr"
+    }
+  });
+  const payload = privateResponse.payload;
   const success = payload && (payload.success === true || payload.result === true || payload.result === "true" || Number(payload.error_code) === 0);
   if (!success) {
     const code = payload && payload.error_code;
