@@ -20,7 +20,7 @@ const {quote,fresh,quoteAge}=marketQuotes;
 
 const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
 const {lbankRequest,refresh,scheduleRefresh}=marketFeed;
-const marketPrices=createMarketPrices({$,S,num,norm,priceShape,quote,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState,lbankRequest});
+const marketPrices=createMarketPrices({$,S,num,norm,priceShape,quote,esc,fmtAssetValue,fresh,quoteAge,persist,ensureMarketCategoryState,lbankRequest,refresh});
 const {renderQuotes,bindMarketCategories,marketPriceGroups}=marketPrices;
 let show;
 const tradeOperations=createTradeOperations({$,S,num,norm,now,dir,quote,fresh,fmtAssetValue,fmtValue,fmt,esc,openNet,gross,fees,risk,reward,ratio,persist,render,show:(...args)=>show(...args)});
