@@ -123,7 +123,7 @@ export function createPublicMarketProviders(options = {}) {
   }
 
   async function krakenRaw() {
-    const payload = await json("https://api.kraken.com/0/public/Ticker?pair=XBTUSD,ETHUSD,SOLUSD,XRPUSD", "Kraken");
+    const payload = await json("https://api.kraken.com/0/public/Ticker", "Kraken");
     if (payload?.error?.length) throw new Error("Kraken API: " + payload.error.join(", "));
     const aliases = { XXBT:"BTC", XBT:"BTC", XETH:"ETH", XXRP:"XRP", XDG:"DOGE", ZUSD:"USD" };
     const output = [];
