@@ -23,7 +23,7 @@ assert.match(feed, /window\.marketDesktop\.fetchLbank/);
 assert.match(feed, /nextAllowedAt/);
 assert.match(feed, /retryAfterMs/);
 assert.match(app, /getCoinMarketCap:marketFeed\.getCoinMarketCapCached/);
-console.log("PASS: Electron LBank IPC allowlist, isolated preload, native Node fetch, and CoinMarketCap cooldown wiring.");
+
 
 assert.match(main, /safeStorage\.encryptString/);
 assert.match(main, /safeStorage\.decryptString/);
@@ -36,3 +36,5 @@ assert.match(preload, /lbank-private:save-account/);
 assert.match(preload, /lbank-private:test-connection/);
 assert.match(fs.readFileSync("web/modules/lbank-private-account.js", "utf8"), /window\.lbankPrivate/);
 assert.match(fs.readFileSync("web/index.html", "utf8"), /lbankApiKey/);
+
+console.log("PASS: Electron LBank IPC allowlist, encrypted credential vault, private account test, isolated preload, and market cooldown wiring.");
