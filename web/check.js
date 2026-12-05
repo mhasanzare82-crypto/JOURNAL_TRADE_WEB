@@ -31,27 +31,22 @@ for (const required of [
   'id="dashboard"', 'id="tradeForm"', 'id="history"',
   'id="lbankChart"', 'id="lbankSymbolSearch"', 'id="lbankSymbolResults"',
   'id="lbankChartCanvas"', 'src="./lbank-feed.js"',
-  "localStorage", "getLbank", "getBiQuote", "lbankRequest",
-  "GOLDUSDT", "item.c", "item.m",
+  "localStorage", "getBybit", "getBiQuote", "lbankRequest",
+  "https://api.bybit.com/v5/market/tickers?category=spot", "retCode", "price24hPcnt",
   "https://openapi.lbank.com", "ex-timestamp", "DEFAULT_TIMEOUT_MS = 15000",
-  "/api/v3/market/tickers-full", 'category: "linear"',
   "effectiveRefreshMs", "scheduleRefresh",
   "intervalMessage", 'min="1"', 'max="3600"'
 ]) {
   if (!all.includes(required)) throw new Error("Missing required implementation marker: " + required);
 }
-if (feed.includes("wss://") || feed.includes("WebSocket") ||
-    feed.includes("subscriptionMessagesSent") || feed.includes("chunkPairs")) {
-  throw new Error("LBank price feed must use the single REST tickers-full request, not WebSocket.");
+if (typeof feed.fetchAll !== "undefined" || feed.includes("/api/v3/market/tickers-full")) {
+  throw new Error("LBank ticker-price fetching must be removed; only chart REST transport may remain.");
 }
-if (!feed.includes('request(TICKERS_PATH, { category: "linear" }, config)')) {
-  throw new Error("LBank must request all linear tickers in one API call.");
+if (!all.includes("Promise.allSettled([bybitFeed.getBybit(),getBiQuote()])")) {
+  throw new Error("Bybit and BiQuote must refresh independently.");
 }
-if (!all.includes("Promise.allSettled([getLbank(),getBiQuote()])")) {
-  throw new Error("LBank and BiQuote must refresh independently.");
-}
-if (all.includes("getBybit") || all.includes("bybit.com") || all.includes("Bybit Perpetual")) {
-  throw new Error("Bybit integration must not be added.");
+if (all.includes("getLbank") || all.includes("LBank Perpetual") || all.includes("/api/v3/market/tickers-full")) {
+  throw new Error("LBank market-price integration remains in the application.");
 }
 if (all.includes("PRICE_REFRESH_MS") || all.includes("setInterval(refresh,5000)")) {
   throw new Error("Fixed refresh interval remains instead of the user setting.");
@@ -61,14 +56,9 @@ if (!all.includes("scheduleRefresh();persist()")) {
 }
 for (const required of [
   'id="runMarketDiagnostics"', 'id="marketDiagnostics"',
-  "runMarketDiagnostics", "نتیجه تست درخواست یک‌جای LBank",
-  "resetDiagnostics", "responseTickerCount", "acceptedQuoteCount", "requestsSent", "نمایش قیمت‌های دریافتی در جدول"
+  "runMarketDiagnostics", "Bybit", "BiQuote", "قیمت معتبر"
 ]) {
   if (!all.includes(required)) throw new Error("Missing diagnostic feature: " + required);
-}
-const manifest = JSON.parse(fs.readFileSync("web/lbank-symbols.json", "utf8"));
-if (!Array.isArray(manifest.symbols) || manifest.symbols.length <= 2 || !manifest.symbols.includes("GOLDUSDT")) {
-  throw new Error("Generated LBank active futures symbol manifest is invalid.");
 }
 const dashboardStart = html.indexOf('<section id="dashboard"');
 const marketStart = html.indexOf('<section id="marketPrices"', dashboardStart);
@@ -192,7 +182,7 @@ for (const required of [
 if (all.includes('setInterval(refresh,effectiveRefreshMs())')) {
   throw new Error("Refresh polling must run sequentially after each response, without overlapping intervals.");
 }
-console.log("PASS: web app syntax, LBank symbol manifest (" + manifest.symbols.length +
+undefined
   " symbols), direct all-linear-tickers REST feed, chart, BiQuote, journal, and refresh settings.");
 
 const chartSection = dashboardMarkup.slice(dashboardMarkup.indexOf('id="performanceCalendarGrid"'));
@@ -258,8 +248,8 @@ if (!all.includes('width:min(100%,520px)') || !all.includes('نمونه قیمت
     !all.includes('نمایش با دقت انتخابی')) {
   throw new Error("Compact settings width and real-price preview are required.");
 }
-if (!feed.includes('priceText,') || !feed.includes('String(last ? lastRaw : mark ? markRaw : price)')) {
-  throw new Error("LBank source decimal scale must be retained for grouping.");
+if (!all.includes('priceText: String(rawPrice)') || !all.includes('source: "Bybit"')) {
+  throw new Error("Bybit source decimal scale and source identity must be retained for grouping.");
 }
 console.log("PASS: all-market price-pattern groups, exact per-group decimal precision, raw source scale, dollar/percentage exclusions, and compact settings layout.");
 
