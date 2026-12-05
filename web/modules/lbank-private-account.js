@@ -92,9 +92,7 @@ export function createLbankPrivateAccount({ $ }) {
     status("در حال ارسال درخواست امضاشده فقط‌خواندنی به LBank…");
     try {
       const result = await bridge.testConnection(accountId);
-      const positionMode = result.positionMode === 0 ? "One-Way" : result.positionMode === 3 ? "Hedge" : "در پاسخ موجود نبود";
-      const marginMode = result.marginMode || "در پاسخ موجود نبود";
-      status("اتصال خصوصی موفق؛ API V2؛ بازار Linear Futures؛ مجوز خواندن تأیید شد؛ تعداد موقعیت‌های برگشتی: " + result.positionCount + "؛ حالت موقعیت: " + positionMode + "؛ مارجین: " + marginMode + ". مجوز معامله باید در پنل API صرافی بررسی شود.");
+      status("اتصال خصوصی موفق؛ API V2؛ بازار Perpetual Futures؛ دسترسی خواندن حساب تأیید شد. هیچ سفارشی ارسال نشده است.");
     } catch (error) {
       status(error.message || String(error), true);
     }
