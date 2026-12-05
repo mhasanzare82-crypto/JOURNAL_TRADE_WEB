@@ -7,7 +7,7 @@ export function createMarketDiagnostics(deps) {
   button.disabled=true;button.textContent="در حال آزمایش اتصال Bybit و BiQuote…";
   host.textContent="برای هر منبع یک درخواست مستقل اجرا می‌شود؛ پاسخ API و وجود قیمت معتبر بررسی خواهد شد.";
   const results=await Promise.allSettled(sources.map(([,get])=>get({force:true})));
-  const cache=new Map(S.quotes.filter(q=>q&&q.source!=="LBank Perpetual"&&q.source!=="LBank").map(q=>[q.source+"|"+norm(q.symbol),q]));
+  const cache=new Map(S.quotes.filter(q=>q&&q.source!=="LBank Perpetual"&&q.source!=="LBank"&&!(results[0].status==="fulfilled"&&q.source==="Bybit")&&!(results[1].status==="fulfilled"&&q.source==="BiQuote")).map(q=>[q.source+"|"+norm(q.symbol),q]));
   results.forEach(result=>{if(result.status==="fulfilled"&&Array.isArray(result.value))result.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q))});
   S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
   persist();renderQuotes();
