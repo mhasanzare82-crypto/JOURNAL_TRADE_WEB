@@ -8,11 +8,13 @@
     "check": "node web/check.js",
     "test:lbank": "node web/lbank-feed.test.js",
     "test:providers": "node web/modules/bybit-feed.test.mjs && node web/modules/lbank-market-feed.test.mjs",
-    "build:win": "electron-builder --win portable --x64"
+    "build:win": "electron-builder --win portable --x64",
+    "prebuild:win": "esbuild web/app.js --bundle --format=iife --target=es2020 --outfile=web/.electron-app.js && node electron/prepare.cjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
-    "electron-builder": "^26.0.12"
+    "electron-builder": "^26.0.12",
+    "esbuild": "^0.25.0"
   },
   "build": {
     "appId": "com.mhasanzare82.journaltrade",
