@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/windows-electron-exe
+      - feature/multi-source-market-providers-windows
     paths:
       - "web/**"
       - "electron/**"
