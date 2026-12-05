@@ -1,4 +1,4 @@
-const { app, BrowserWindow, dialog, shell } = require("electron");
+const { app, BrowserWindow, dialog, shell, ipcMain } = require("electron");
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -25,6 +25,50 @@ if (!app.requestSingleInstanceLock()) {
 
 let mainWindow = null;
 let localServer = null;
+
+const LBANK_ORIGIN = "https://openapi.lbank.com";
+const LBANK_PATHS = new Set([
+  "/api/v3/market/tickers-full",
+  "/api/v3/market/symbols",
+  "/api/v3/market/kline"
+]);
+const LBANK_TIMEOUT_MS = 15000;
+
+function isAllowedLbankRequest(rawUrl, method) {
+  try {
+    const url = new URL(rawUrl);
+    return url.origin === LBANK_ORIGIN &&
+      LBANK_PATHS.has(url.pathname) &&
+      method === "POST";
+  } catch {
+    return false;
+  }
+}
+
+ipcMain.handle("market:lbank-request", async (_event, request) => {
+  if (!request || !isAllowedLbankRequest(request.url, request.method)) {
+    throw new Error("درخواست مسدود شد: فقط API عمومی مجاز LBank قابل دسترسی است.");
+  }
+  const headers = {};
+  for (const name of ["Accept", "Content-Type", "ex-timestamp"]) {
+    const value = request.headers && request.headers[name];
+    if (typeof value === "string") headers[name] = value;
+  }
+  let response;
+  try {
+    response = await fetch(request.url, {
+      method: "POST",
+      headers,
+      body: typeof request.body === "string" ? request.body : "{}",
+      signal: AbortSignal.timeout(LBANK_TIMEOUT_MS)
+    });
+  } catch (error) {
+    if (error && error.name === "TimeoutError") throw new Error("درخواست LBank پس از 15 ثانیه متوقف شد.");
+    throw new Error("ارتباط ویندوز با API عمومی LBank ناموفق بود: " + String(error && error.message || error));
+  }
+  return { ok: response.ok, status: response.status, bodyText: await response.text() };
+});
+
 
 function serveFile(request, response) {
   if (request.method !== "GET" && request.method !== "HEAD") {
@@ -100,6 +144,7 @@ function createWindow() {
     backgroundColor: "#0b1220",
     title: "Journal Trade",
     webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
       nodeIntegration: false,
       contextIsolation: true,
       sandbox: true,
