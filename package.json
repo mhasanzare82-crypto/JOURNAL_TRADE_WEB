@@ -7,7 +7,7 @@
   "scripts": {
     "start": "electron .",
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
-    "check:web": "node web/check.js && node web/lbank-feed.test.js"
+    "check:web": "node web/check.js && node web/lbank-feed.test.js && node web/modules/market-providers.test.mjs"
   },
   "devDependencies": {
     "electron": "^39.0.0",
