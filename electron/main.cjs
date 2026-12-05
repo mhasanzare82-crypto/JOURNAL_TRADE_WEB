@@ -50,7 +50,7 @@ function isAllowedLbankRequest(rawUrl, method) {
 
 
 const PRIVATE_LBANK_ORIGIN = "https://lbkperp.lbank.com";
-const PRIVATE_LBANK_TIMEOUT_MS = 15000;
+const PRIVATE_LBANK_TIMEOUT_MS = 120000;
 const PRIVATE_LBANK_PATHS = new Set(["/cfd/openApi/v1/pub/getTime", "/cfd/openApi/v1/prv/account"]);
 const VAULT_FILE = path.join(app.getPath("userData"), "lbank-accounts.vault");
 
@@ -121,7 +121,7 @@ async function fetchLbankV2Json(url, options = {}) {
   try {
     response = await fetch(url, { ...options, signal: AbortSignal.timeout(PRIVATE_LBANK_TIMEOUT_MS) });
   } catch (error) {
-    if (error && error.name === "TimeoutError") throw new Error("مهلت اتصال به سرور LBank V2 پس از ۱۵ ثانیه پایان یافت.");
+    if (error && error.name === "TimeoutError") throw new Error("مهلت اتصال به سرور LBank V2 پس از ۱۲۰ ثانیه پایان یافت.");
     const cause = error && error.cause;
     const code = cause && (cause.code || cause.errno);
     throw new Error("ارتباط امن با سرور LBank V2 برقرار نشد" + (code ? " (" + code + ")" : "") + ": " + String(error && error.message || error));
