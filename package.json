@@ -5,11 +5,12 @@
   "description": "Journal Trade desktop application",
   "main": "electron/main.cjs",
   "scripts": {
-    "check": "node web/check.js",
+    "check": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/prepare.cjs && node web/check.js",
     "test:lbank": "node web/lbank-feed.test.js",
     "test:providers": "node web/modules/bybit-feed.test.mjs && node web/modules/lbank-market-feed.test.mjs",
     "build:win": "electron-builder --win portable --x64",
-    "prebuild:win": "esbuild web/app.js --bundle --format=iife --target=es2020 --outfile=web/.electron-app.js && node electron/prepare.cjs"
+    "prebuild:win": "esbuild web/app.js --bundle --format=iife --target=es2020 --outfile=web/.electron-app.js && node electron/prepare.cjs",
+    "test:electron": "node electron/security.test.cjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -25,6 +26,8 @@
     },
     "files": [
       "web/**/*",
+      "web/.electron-app.js",
+      "web/electron.html",
       "electron/**/*",
       "package.json"
     ],
