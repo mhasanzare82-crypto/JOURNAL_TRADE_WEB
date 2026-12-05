@@ -71,7 +71,7 @@ export function createMarketFeed(deps) {
    results.forEach((result,index)=>{
     const [property,name]=sourceTasks[index];
     if(result.status==="fulfilled"&&Array.isArray(result.value))S[property]=result.value;
-    else console.error(name+" refresh failed:",result.reason);
+    else if(result.status==="rejected")console.error(name+" refresh failed:",result.reason);
    });
    if(results[0].status==="fulfilled"){S.lbankSymbols=S.lbankQuotes.map(q=>q.symbol);S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError=""}
    else{S.lbankFailures=(S.lbankFailures||0)+1;S.lbankError=results[0].reason?.message||"دریافت قیمت از LBank ناموفق بود"}
