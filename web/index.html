@@ -4,7 +4,37 @@
 <header class="top"><div><div class="brand">Journal Trade</div><div class="muted small">دفتر ثبت، پایش و بررسی معاملات</div></div><div class="actions"><span id="status" class="hidden" aria-hidden="true"></span><button id="refresh" class="ghost">به‌روزرسانی</button></div></header>
 
 <nav class="nav" id="nav"><button class="active" data-page="dashboard">داشبورد</button><button data-page="open">معاملات باز</button><button data-page="history">تاریخچه معاملات</button><button data-page="analysis">تحلیل‌ها</button><button data-page="reports">گزارش‌گیری</button><button data-page="lbankChart">چارت LBank</button><button data-page="farazChart">چارت فراز</button><button data-page="marketPrices">قیمت‌های بازار</button><button data-page="journal">ژورنال</button><button data-page="tradingCabin">کابین معاملات</button><button data-page="settings">تنظیمات و پشتیبان‌گیری</button></nav>
-<section id="tradingCabin" class="page"><div class="panel"><h2>کابین معاملات</h2></div></section>
+<section id="tradingCabin" class="page">
+<div class="panel">
+<h2>کابین معاملات LBank ـ قراردادهای دائمی</h2>
+<p class="muted small">مرحله اول: اتصال امن حساب و بررسی دسترسی خواندن اطلاعات. در این مرحله هیچ سفارش یا تغییری در حساب صرافی ارسال نمی‌شود.</p>
+<div id="lbankPrivateEnvironment" class="notice" role="status">در حال بررسی قابلیت امن نسخه ویندوز…</div>
+<div class="grid two" style="margin-top:12px">
+ <div class="panel">
+  <h3>افزودن حساب LBank</h3>
+  <div class="field"><label for="lbankAccountName">نام نمایشی حساب</label><input id="lbankAccountName" maxlength="60" placeholder="مثلاً حساب اصلی"></div>
+  <div class="field" style="margin-top:8px"><label for="lbankApiKey">API Key نسخه V3</label><input id="lbankApiKey" type="password" autocomplete="off" spellcheck="false"></div>
+  <div class="field" style="margin-top:8px"><label for="lbankSecretKey">Secret Key</label><input id="lbankSecretKey" type="password" autocomplete="new-password" spellcheck="false"></div>
+  <div class="notice">روش امضا در این نسخه: HmacSHA256. کلیدها فقط در مخزن رمزگذاری‌شده ویندوز ذخیره می‌شوند؛ در نسخه وب این قابلیت فعال نیست. مجوز برداشت لازم نیست و نباید فعال شود.</div>
+  <button id="lbankSaveAccount" class="primary" type="button">ذخیره امن حساب</button>
+ </div>
+ <div class="panel">
+  <h3>حساب‌های ذخیره‌شده</h3>
+  <div id="lbankAccountList" class="empty">هنوز حسابی ذخیره نشده است.</div>
+  <div id="lbankPrivateTestResult" class="notice" role="status">برای بررسی اتصال، یک حساب را انتخاب و تست کنید.</div>
+ </div>
+</div>
+<div class="panel" style="margin-top:12px">
+ <h3>محدوده تست اتصال</h3>
+ <div class="detailgrid">
+  <div class="item"><small>بازار</small><strong>Perpetual Futures / Linear</strong></div>
+  <div class="item"><small>API</small><strong>V3</strong></div>
+  <div class="item"><small>عملیات تست</small><strong>فقط خواندن موقعیت‌ها</strong></div>
+ </div>
+ <p class="muted small">موفقیت این تست، دسترسی خواندن API خصوصی را تأیید می‌کند؛ مجوز ثبت سفارش را بدون ارسال سفارش واقعی نمی‌توان مستقل اثبات کرد. وضعیت One-Way/Hedge و Cross/Isolated فقط وقتی از پاسخ صرافی قابل تشخیص است که LBank آن را در داده بازگشتی ارائه کند.</p>
+</div>
+</div>
+</section>
 <section id="dashboard" class="page active">
 <div class="dashboard-layout"><div class="panel goals-panel"><h2>اهداف</h2><div class="range-controls"><div class="field"><label for="goalsFrom">از تاریخ</label><input id="goalsFrom" type="date"></div><div class="field"><label for="goalsTo">تا تاریخ</label><input id="goalsTo" type="date"></div></div><p id="goalsRangeMessage" class="muted small" aria-live="polite">عملکرد معاملات بسته‌شده در بازه انتخابی محاسبه می‌شود؛ خالی بودن تاریخ‌ها یعنی کل سوابق.</p><div class="goal-list"><section class="goal-item"><h3>هدف روزانه</h3><div class="goal-fields">
 <div class="field"><label for="dailyTarget">هدف دلاری</label><div class="unit-input"><input id="dailyTarget" type="number" step="any" value="100"><span>$</span></div><div class="goal-field-progress" role="progressbar" aria-label="میزان تحقق هدف دلاری هدف روزانه" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="dailyDollarGoalBar"></span></div></div>

@@ -8,7 +8,7 @@
     "start": "electron .",
     "dist:win": "electron-builder --win nsis portable --x64 --publish never",
     "check:web": "node web/check.js && node web/lbank-feed.test.js && node web/modules/market-providers.test.mjs",
-    "check:desktop": "node --check electron/main.cjs && node --check electron/preload.cjs && node electron/security.test.cjs"
+    "check:desktop": "node --check electron/main.cjs && node --check electron/preload.cjs && node --check electron/lbank-private.cjs && node electron/lbank-private.test.cjs && node electron/security.test.cjs"
   },
   "devDependencies": {
     "electron": "^39.0.0",
