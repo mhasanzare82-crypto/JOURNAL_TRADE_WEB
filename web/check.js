@@ -288,7 +288,7 @@ for (const marker of ["lbankQuotes","biquoteQuotes","coinMarketCapQuotes","Promi
 if (!marketFeed.includes('source:"CoinMarketCap"') || !marketFeed.includes('price,priceText:String(usd.price)')) {
  throw new Error("CoinMarketCap must provide its own independent price records.");
 }
-if (!marketFeed.includes("S.quotes=sourceTasks.flatMap") || !marketFeed.includes("S.settings.providerEnabled?.[id]===false")) {
+if (!marketFeed.includes("S.quotes=sourceTasks.filter") || !marketFeed.includes("S.settings.providerEnabled?.[id]===false")) {
  throw new Error("The trade quote cache must preserve independent records from all eleven sources.");
 }
 if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
