@@ -1,0 +1,54 @@
+name: Build Journal Trade Windows Portable EXE
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'web/**'
+      - 'electron/**'
+      - 'package.json'
+      - '.github/workflows/build-windows.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-portable-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm install
+      - name: Validate application and provider tests
+        run: |
+          npm run check
+          npm run test:lbank
+          npm run test:providers
+      - name: Build portable Windows executable
+        run: npm run build:win
+      - name: Verify executable artifact
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem release -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { throw "Portable Windows EXE was not generated." }
+          if ($exe.Length -lt 10MB) { throw "Portable Windows EXE is unexpectedly small." }
+          Get-Item $exe.FullName | Format-List Name,Length,FullName
+      - name: Upload Windows portable executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Journal-Trade-Windows-Portable
+          path: release/*.exe
+          if-no-files-found: error
+          retention-days: 14
