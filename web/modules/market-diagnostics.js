@@ -1,18 +1,35 @@
 export function createMarketDiagnostics(deps) {
  const { $, S, renderQuotes, persist, esc } = deps;
  const sources=[
-  ["lbankQuotes","LBank",deps.getLbank],
-  ["biquoteQuotes","BiQuote",deps.getBiQuote],
-  ["coinMarketCapQuotes","CoinMarketCap",deps.getCoinMarketCap],
-  ["binanceQuotes","Binance",deps.getBinance],
-  ["bybitQuotes","Bybit",deps.getBybit],
-  ["okxQuotes","OKX",deps.getOKX],
-  ["krakenQuotes","Kraken",deps.getKraken],
-  ["coinbaseQuotes","Coinbase",deps.getCoinbase],
-  ["coinGeckoQuotes","CoinGecko",deps.getCoinGecko],
-  ["coinPaprikaQuotes","CoinPaprika",deps.getCoinPaprika],
-  ["cryptoCompareQuotes","CryptoCompare",deps.getCryptoCompare]
+  ["lbankQuotes","LBank",deps.getLbank,"lbank"],
+  ["biquoteQuotes","BiQuote",deps.getBiQuote,"biquote"],
+  ["coinMarketCapQuotes","CoinMarketCap",deps.getCoinMarketCap,"cmc"],
+  ["binanceQuotes","Binance",deps.getBinance,"binance"],
+  ["bybitQuotes","Bybit",deps.getBybit,"bybit"],
+  ["okxQuotes","OKX",deps.getOKX,"okx"],
+  ["krakenQuotes","Kraken",deps.getKraken,"kraken"],
+  ["coinbaseQuotes","Coinbase",deps.getCoinbase,"coinbase"],
+  ["coinGeckoQuotes","CoinGecko",deps.getCoinGecko,"coingecko"],
+  ["coinPaprikaQuotes","CoinPaprika",deps.getCoinPaprika,"coinpaprika"],
+  ["cryptoCompareQuotes","CryptoCompare",deps.getCryptoCompare,"cryptocompare"]
  ];
+ async function testMarketSource(id){
+  const source=sources.find(([, , ,sourceId])=>sourceId===id);
+  const host=$("marketDiagnostics");
+  if(!source||!source[2])return;
+  const [property,name,get]=source;
+  host.textContent="در حال آزمایش اتصال "+name+"…";
+  try{
+   const data=await get({force:true});
+   if(!Array.isArray(data)||!data.length)throw new Error("هیچ قیمت معتبری دریافت نشد.");
+   S[property]=data;
+   S.quotes=sources.flatMap(([key])=>S[key]||[]).sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
+   persist();renderQuotes();
+   host.innerHTML="<b style='color:var(--g)'>✓ "+esc(name)+" متصل است</b><div>"+data.length+" قیمت معتبر دریافت شد.</div>";
+  }catch(error){
+   host.innerHTML="<b style='color:var(--r)'>✕ اتصال "+esc(name)+" ناموفق بود</b><div style='overflow-wrap:anywhere'>"+esc(error?.message||String(error))+"</div>";
+  }
+ }
  async function runMarketDiagnostics(){
   const button=$("runMarketDiagnostics"),host=$("marketDiagnostics");if(button.disabled)return;
   button.disabled=true;button.textContent="در حال آزمایش ۱۱ منبع…";
@@ -36,5 +53,5 @@ export function createMarketDiagnostics(deps) {
   }).join("")||"تستی اجرا نشد.";
   button.disabled=false;button.textContent="اجرای دوباره تست اتصال همه ۱۱ منبع";
  }
- return {runMarketDiagnostics};
+ return {runMarketDiagnostics,testMarketSource};
 }
