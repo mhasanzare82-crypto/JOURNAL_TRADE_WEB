@@ -1,7 +1,9 @@
 import { createBybitFeed } from "./bybit-feed.js";
+import { createLbankMarketFeed } from "./lbank-market-feed.js";
 export function createMarketFeed(deps) {
  const { $, S, num, norm, now, persist, render, quote } = deps;
  const bybitFeed=createBybitFeed({now});
+ const lbankFeed=createLbankMarketFeed({now});
  function effectiveRefreshMs(){const seconds=num(S.settings.interval);return (Number.isInteger(seconds)&&seconds>=1&&seconds<=3600?seconds:5)*1000}
  function scheduleRefresh(){if(S.timer)clearTimeout(S.timer);S.timer=setTimeout(refresh,effectiveRefreshMs())}
  function payload(x){if(Array.isArray(x))return x;for(const k of ["items","data","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(x?.symbol)return [x];return x&&typeof x==="object"?Object.values(x).filter(y=>y&&typeof y==="object"&&y.symbol):[]}
@@ -30,20 +32,23 @@ export function createMarketFeed(deps) {
  async function refresh(){
   if(S.busy)return;S.busy=true;
   try{
-   const [bybitResult,biquoteResult]=await Promise.allSettled([bybitFeed.getBybit(),getBiQuote()]);
-   const cache=new Map(S.quotes.filter(q=>q&&q.source!=="LBank Perpetual"&&q.source!=="LBank"&&!(bybitResult.status==="fulfilled"&&q.source==="Bybit")&&!(biquoteResult.status==="fulfilled"&&q.source==="BiQuote")).map(q=>[q.source+"|"+norm(q.symbol),q]));
+   const [bybitResult,lbankResult,biquoteResult]=await Promise.allSettled([bybitFeed.getBybit(),lbankFeed.getLbank(),getBiQuote()]);
+   const cache=new Map(S.quotes.filter(q=>q&&!(bybitResult.status==="fulfilled"&&q.source==="Bybit")&&!(lbankResult.status==="fulfilled"&&(q.source==="LBank Perpetual"||q.source==="LBank"))&&!(biquoteResult.status==="fulfilled"&&q.source==="BiQuote")).map(q=>[q.source+"|"+norm(q.symbol),q]));
    if(bybitResult.status==="fulfilled")bybitResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
    else console.error("Bybit price refresh failed:",bybitResult.reason);
-   if(biquoteResult.status==="fulfilled")biquoteResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),{...cache.get(q.source+"|"+norm(q.symbol)),...q}));
+   if(lbankResult.status==="fulfilled")lbankResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
+   else console.error("LBank price refresh failed:",lbankResult.reason);
+   if(biquoteResult.status==="fulfilled")biquoteResult.value.forEach(q=>cache.set(q.source+"|"+norm(q.symbol),q));
    else console.error("BiQuote price refresh failed:",biquoteResult.reason);
    S.quotes=[...cache.values()].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
    S.trades.filter(t=>t.status==="باز").forEach(t=>{const q=quote(t.symbol);if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+(q.priceKind||"Price")}});
    persist();render();
    const bybitText=bybitResult.status==="fulfilled"?"Bybit ✓ ("+bybitResult.value.length+" نماد)":"Bybit ✕ ("+(bybitResult.reason?.message||"خطای دریافت")+")";
+   const lbankText=lbankResult.status==="fulfilled"?"LBank ✓ ("+lbankResult.value.length+" نماد)":"LBank ✕ ("+(lbankResult.reason?.message||"خطای دریافت")+")";
    const biquoteText=biquoteResult.status==="fulfilled"?"BiQuote ✓ ("+biquoteResult.value.length+" نماد)":"BiQuote ✕ ("+(biquoteResult.reason?.message||"خطای دریافت")+")";
-   $("status").textContent=bybitText+" · "+biquoteText;
+   $("status").textContent=bybitText+" · "+lbankText+" · "+biquoteText;
   }catch(error){console.error("Price refresh failed:",error);$("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد: "+(error.message||error)}
   finally{S.busy=false;scheduleRefresh()}
  }
- return {getBybit:bybitFeed.getBybit,getBiQuote,refresh,scheduleRefresh,effectiveRefreshMs};
+ return {getBybit:bybitFeed.getBybit,getLbank:lbankFeed.getLbank,getBiQuote,refresh,scheduleRefresh,effectiveRefreshMs};
 }
