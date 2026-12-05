@@ -24,3 +24,15 @@ assert.match(feed, /nextAllowedAt/);
 assert.match(feed, /retryAfterMs/);
 assert.match(app, /getCoinMarketCap:marketFeed\.getCoinMarketCapCached/);
 console.log("PASS: Electron LBank IPC allowlist, isolated preload, native Node fetch, and CoinMarketCap cooldown wiring.");
+
+assert.match(main, /safeStorage\.encryptString/);
+assert.match(main, /safeStorage\.decryptString/);
+assert.match(main, /lbank-private:test-connection/);
+assert.match(main, /PRIVATE_LBANK_PATHS/);
+assert.match(main, /position\/list/);
+assert.match(main, /tradePermission: "not_verified"/);
+assert.match(preload, /contextBridge\.exposeInMainWorld\("lbankPrivate"/);
+assert.match(preload, /lbank-private:save-account/);
+assert.match(preload, /lbank-private:test-connection/);
+assert.match(fs.readFileSync("web/modules/lbank-private-account.js", "utf8"), /window\.lbankPrivate/);
+assert.match(fs.readFileSync("web/index.html", "utf8"), /lbankApiKey/);
