@@ -48,8 +48,8 @@ export function createPublicMarketProviders(options = {}) {
       priceText: String(price),
       priceKind: extra.priceKind || "Spot Last Price",
       currency: currency || "USD",
-      change1hPct: Number.isFinite(Number(extra.change1hPct)) ? Number(extra.change1hPct) : null,
-      change24hPct: Number.isFinite(Number(extra.change24hPct)) ? Number(extra.change24hPct) : null,
+      change1hPct: extra.change1hPct == null || extra.change1hPct === "" ? null : (Number.isFinite(Number(extra.change1hPct)) ? Number(extra.change1hPct) : null),
+      change24hPct: extra.change24hPct == null || extra.change24hPct === "" ? null : (Number.isFinite(Number(extra.change24hPct)) ? Number(extra.change24hPct) : null),
       volume24h: Number.isFinite(Number(extra.volume24h)) ? Number(extra.volume24h) : null,
       updatedAt: stamp,
       receivedAt: now(),
@@ -187,7 +187,7 @@ export function createPublicMarketProviders(options = {}) {
     })), "CryptoCompare");
   }
 
-  const make = (id, loader) => ({ force = false } = {}) => cached(id, loader, force);
+  const make = (id, loader, ttl = CACHE_MS) => ({ force = false } = {}) => cached(id, loader, force, ttl);
   return {
     getBinance: make("binance", binanceRaw),
     getBybit: make("bybit", bybitRaw),
