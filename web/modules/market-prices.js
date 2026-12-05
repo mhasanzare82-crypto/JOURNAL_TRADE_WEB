@@ -1,5 +1,5 @@
 export function createMarketPrices(deps) {
- const { $, S, num, norm, priceShape, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState } = deps;
+ const { $, S, num, norm, priceShape, esc, fmtAssetValue, fresh, quoteAge, persist, ensureMarketCategoryState, refresh } = deps;
  const sources=[
   {id:"biquote",label:"BiQuote",rows:"biquoteQuotes",body:"biquoteQuotesBody",pane:"biquotePane"},
   {id:"lbank",label:"LBank",rows:"lbankQuotes",body:"lbankQuotesBody",pane:"lbankPane"},
@@ -64,6 +64,6 @@ export function createMarketPrices(deps) {
   $("marketCategoryList").onclick=event=>{const button=event.target.closest("[data-market-category-action]");if(!button)return;const state=marketCategoryState(),group=state.groups.find(g=>g.id===button.dataset.marketCategoryId);if(!group)return;if(button.dataset.marketCategoryAction==="edit"){const name=prompt("نام جدید دسته‌بندی را وارد کن:",group.name);if(name===null)return;const cleaned=name.trim();if(!cleaned)return;const color=prompt("کد رنگ دسته‌بندی را وارد کن (HEX):",group.color);if(color===null||!/^#[0-9a-f]{6}$/i.test(color.trim()))return;group.name=cleaned;group.color=color.trim()}else{if(!confirm("دسته «"+group.name+"» حذف شود؟"))return;state.groups=state.groups.filter(g=>g.id!==group.id);Object.keys(state.assignments).forEach(k=>{if(state.assignments[k]===group.id)delete state.assignments[k]})}persist();renderMarketCategoryManager();renderQuotes()};
   renderMarketCategoryManager();renderProviderManager();
  }
- function marketPriceGroups(){const groups=new Map();[...sources.flatMap(source=>S[source.rows]||[])].filter(q=>q&&q.symbol&&num(q.price)>0).forEach(q=>{const shape=priceShape(q.price,q.priceText);if(!shape)return;if(!groups.has(shape.key))groups.set(shape.key,{...shape,assets:[]});groups.get(shape.key).assets.push({symbol:q.symbol,price:q.price,priceText:q.priceText||String(q.price)})});return [...groups.values()].sort((a,b)=>a.integerDigits-b.integerDigits||a.fractionDigits-b.fractionDigits)}
+ function marketPriceGroups(){const groups=new Map();[...sources.filter(source=>S.settings.providerEnabled?.[source.id]!==false).flatMap(source=>S[source.rows]||[])].filter(q=>q&&q.symbol&&num(q.price)>0).forEach(q=>{const shape=priceShape(q.price,q.priceText);if(!shape)return;if(!groups.has(shape.key))groups.set(shape.key,{...shape,assets:[]});groups.get(shape.key).assets.push({symbol:q.symbol,price:q.price,priceText:q.priceText||String(q.price)})});return [...groups.values()].sort((a,b)=>a.integerDigits-b.integerDigits||a.fractionDigits-b.fractionDigits)}
  return {renderQuotes,bindMarketCategories,renderMarketCategoryManager,renderProviderManager,marketPriceGroups};
 }
