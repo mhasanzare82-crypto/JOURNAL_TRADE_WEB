@@ -88,15 +88,68 @@ export function createLbankPrivateAccount({ $ }) {
     renderAccounts();
   }
 
+  function renderDiagnostics(result) {
+    const root = $("lbankDiagnosticReport");
+    if (!root) return;
+    root.replaceChildren();
+    const heading = document.createElement("strong");
+    heading.textContent = result.success ? "گزارش آزمایش: موفق" : "گزارش آزمایش: ناموفق";
+    root.append(heading);
+    const host = document.createElement("p");
+    host.className = "muted small";
+    host.textContent = "سرور بررسی‌شده: " + (result.host || "نامشخص") + " · دسته خطا: " + (result.category || "بدون خطا");
+    root.append(host);
+    const list = document.createElement("ol");
+    list.className = "diagnostic-steps";
+    (result.diagnostics || []).forEach(item => {
+      const row = document.createElement("li");
+      row.className = item.status === "pass" ? "diagnostic-pass" : "diagnostic-fail";
+      const title = document.createElement("strong");
+      title.textContent = item.step + " — " + (item.status === "pass" ? "موفق" : "ناموفق");
+      const detail = document.createElement("p");
+      detail.textContent = item.detail || "";
+      row.append(title, detail);
+      const metadata = [];
+      if (item.code) metadata.push("کد خطا: " + item.code);
+      if (item.httpStatus) metadata.push("HTTP: " + item.httpStatus);
+      if (item.apiCode !== null && item.apiCode !== undefined) metadata.push("کد LBank: " + item.apiCode);
+      if (item.durationMs !== undefined) metadata.push("زمان: " + item.durationMs + " ms");
+      if (item.addresses && item.addresses.length) metadata.push("IP: " + item.addresses.join(", "));
+      if (item.remoteAddress) metadata.push("IP مقصد TLS: " + item.remoteAddress);
+      if (metadata.length) {
+        const meta = document.createElement("small");
+        meta.className = "muted";
+        meta.textContent = metadata.join(" · ");
+        row.append(meta);
+      }
+      list.append(row);
+    });
+    root.append(list);
+    const summary = document.createElement("p");
+    summary.textContent = result.success
+      ? "اتصال خواندن خصوصی تأیید شد. این آزمایش هیچ سفارشی ثبت نمی‌کند؛ مجوز معامله جداگانه قابل اثبات نیست."
+      : "نتیجه: " + (result.summary || "خطای نامشخص");
+    root.append(summary);
+  }
+
   async function testAccount(accountId) {
-    status("در حال ارسال درخواست امضاشده فقط‌خواندنی به LBank…");
+    status("آزمایش مرحله‌ای DNS، TLS و API خصوصی LBank در حال اجراست…");
+    const report = $("lbankDiagnosticReport");
+    if (report) report.textContent = "در حال اجرای آزمایش؛ لطفاً پنجره را نبندید…";
     try {
       const result = await bridge.testConnection(accountId);
-      const positionMode = result.positionMode === 0 ? "One-Way" : result.positionMode === 3 ? "Hedge" : "در پاسخ موجود نبود";
-      const marginMode = result.marginMode || "در پاسخ موجود نبود";
-      status("اتصال خصوصی موفق؛ API V3؛ بازار Linear Futures؛ مجوز خواندن تأیید شد؛ تعداد موقعیت‌های برگشتی: " + result.positionCount + "؛ حالت موقعیت: " + positionMode + "؛ مارجین: " + marginMode + ". مجوز معامله باید در پنل API صرافی بررسی شود.");
+      renderDiagnostics(result);
+      if (result.success) {
+        const positionMode = result.positionMode === 0 ? "One-Way" : result.positionMode === 3 ? "Hedge" : "نامشخص";
+        const marginMode = result.marginMode || "نامشخص";
+        status("اتصال خصوصی موفق؛ V3؛ Linear Futures؛ تعداد موقعیت‌های برگشتی: " + result.positionCount + "؛ حالت موقعیت: " + positionMode + "؛ مارجین: " + marginMode + ". سفارش ثبت نشده است.");
+      } else {
+        status(result.summary || "آزمایش اتصال ناموفق بود؛ جزئیات در گزارش مرحله‌ای آمده است.", true);
+      }
     } catch (error) {
-      status(error.message || String(error), true);
+      const message = error.message || String(error);
+      status(message, true);
+      if (report) report.textContent = "اجرای آزمایش در خود برنامه با خطا متوقف شد: " + message;
     }
   }
 
