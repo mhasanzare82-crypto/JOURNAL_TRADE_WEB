@@ -1,11 +1,16 @@
+import { createBybitFeed } from "./bybit-feed.js";
+import { createLbankMarketFeed } from "./lbank-market-feed.js";
 export function createMarketFeed(deps) {
  const { $, S, num, norm, now, persist, render, quote } = deps;
+ const bybitFeed=createBybitFeed({now});
+ const lbankFeed=createLbankMarketFeed({now});
  function effectiveRefreshMs(){const seconds=num(S.settings.interval);return (Number.isInteger(seconds)&&seconds>=1&&seconds<=3600?seconds:5)*1000}
  function scheduleRefresh(){if(S.timer)clearTimeout(S.timer);S.timer=setTimeout(refresh,effectiveRefreshMs())}
  function payload(x){if(Array.isArray(x))return x;for(const k of ["items","data","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(x?.symbol)return [x];return x&&typeof x==="object"?Object.values(x).filter(y=>y&&typeof y==="object"&&y.symbol):[]}
  function biquoteRows(x){if(Array.isArray(x))return x;for(const k of ["items","ticks","results"])if(Array.isArray(x?.[k]))return x[k];if(Array.isArray(x?.data))return x.data;const source=x?.data&&typeof x.data==="object"?x.data:x;if(source&&typeof source==="object"){if(source.symbol)return [source];return Object.entries(source).filter(([,v])=>v&&typeof v==="object").map(([key,value])=>({...value,symbol:value.symbol||value.name||key}))}return []}
  async function lbankRequest(path,body){return window.LBankFeed.request(path,body,{fetchImpl:fetch.bind(window)})}
- async function getLbank(){return (await window.LBankFeed.fetchAll({fetchImpl:fetch.bind(window)})).map(item=>({...item,source:"LBank Perpetual",receivedAt:now()}))}
+ async function getLbank(options){return lbankFeed.getLbank(options)}
+ async function getBybit(options){return bybitFeed.getBybit(options)}
  async function getBiQuote(){
   const response=await fetch("https://biquote.io/api/active",{headers:{"Accept":"application/json"}});
   if(!response.ok)throw Error("BiQuote active HTTP "+response.status);
@@ -51,16 +56,17 @@ export function createMarketFeed(deps) {
  async function refresh(){
   if(S.busy)return;S.busy=true;
   try{
-   const [lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getLbank(),getBiQuote(),getCoinMarketCapCached()]);
+   const [bybitResult,lbankResult,biquoteResult,cmcResult]=await Promise.allSettled([getBybit(),getLbank(),getBiQuote(),getCoinMarketCapCached()]);
+   if(bybitResult.status==="fulfilled")S.bybitQuotes=bybitResult.value;else console.error("Bybit refresh failed:",bybitResult.reason);
    if(lbankResult.status==="fulfilled"){S.lbankQuotes=lbankResult.value;S.lbankSymbols=S.lbankQuotes.map(q=>q.symbol);S.lbankLastSuccessAt=Date.now();S.lbankFailures=0;S.lbankError=""}else{S.lbankFailures++;S.lbankError=lbankResult.reason?.message||"دریافت قیمت از LBank ناموفق بود";console.error("LBank refresh failed:",lbankResult.reason)}
    if(biquoteResult.status==="fulfilled")S.biquoteQuotes=biquoteResult.value;else console.error("BiQuote refresh failed:",biquoteResult.reason);
    if(cmcResult.status==="fulfilled")S.coinMarketCapQuotes=cmcResult.value;else console.error("CoinMarketCap refresh failed:",cmcResult.reason);
-   S.quotes=[...(S.lbankQuotes||[]),...(S.biquoteQuotes||[]),...(S.coinMarketCapQuotes||[])].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
+   S.quotes=[...(S.bybitQuotes||[]),...(S.lbankQuotes||[]),...(S.biquoteQuotes||[]),...(S.coinMarketCapQuotes||[])].sort((a,b)=>a.symbol.localeCompare(b.symbol)||a.source.localeCompare(b.source));
    S.trades.filter(t=>t.status==="باز").forEach(t=>{const q=quote(t.symbol);if(q){t.currentPrice=q.price;t.priceUpdatedAt=q.updatedAt;t.priceSource=q.source+" / "+(q.priceKind||"Price")}});
    persist();render();
-   $("status").textContent=["LBank "+(lbankResult.status==="fulfilled"?"✓ ("+S.lbankQuotes.length+")":"✕ ("+S.lbankError+")"),"BiQuote "+(biquoteResult.status==="fulfilled"?"✓ ("+S.biquoteQuotes.length+")":"✕ ("+(biquoteResult.reason?.message||"خطای نامشخص")+")"),"CoinMarketCap "+(cmcResult.status==="fulfilled"?"✓ ("+S.coinMarketCapQuotes.length+")":"✕ ("+(cmcResult.reason?.message||"خطای نامشخص")+")")].join(" · ");
+   $("status").textContent=["Bybit "+(bybitResult.status==="fulfilled"?"✓ ("+(S.bybitQuotes||[]).length+")":"✕ ("+(bybitResult.reason?.message||"خطای نامشخص")+")"),"LBank "+(lbankResult.status==="fulfilled"?"✓ ("+S.lbankQuotes.length+")":"✕ ("+S.lbankError+")"),"BiQuote "+(biquoteResult.status==="fulfilled"?"✓ ("+S.biquoteQuotes.length+")":"✕ ("+(biquoteResult.reason?.message||"خطای نامشخص")+")"),"CoinMarketCap "+(cmcResult.status==="fulfilled"?"✓ ("+S.coinMarketCapQuotes.length+")":"✕ ("+(cmcResult.reason?.message||"خطای نامشخص")+")")].join(" · ");
   }catch(error){console.error("Price refresh failed:",error);$("status").textContent="به‌روزرسانی قیمت‌ها با خطا مواجه شد: "+(error.message||error)}
   finally{S.busy=false;scheduleRefresh()}
  }
- return {lbankRequest,getLbank,getBiQuote,getCoinMarketCap,getCoinMarketCapCached,refresh,scheduleRefresh,effectiveRefreshMs};
+ return {lbankRequest,getBybit,getLbank,getBiQuote,getCoinMarketCap,getCoinMarketCapCached,refresh,scheduleRefresh,effectiveRefreshMs};
 }
