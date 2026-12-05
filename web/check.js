@@ -221,8 +221,9 @@ for (const required of ['function performanceTradePercent(t)', 'function renderP
 const tradingCabinNav = [...html.matchAll(/<button data-page="tradingCabin">کابین معاملات<\/button>/g)];
 if (tradingCabinNav.length !== 1) throw new Error("Trading cabin navigation tab must exist exactly once.");
 const tradingCabinPages = [...html.matchAll(/<section id="tradingCabin" class="page">([\s\S]*?)<\/section>/g)];
-if (tradingCabinPages.length !== 1 || !tradingCabinPages[0][1].includes("<h2>کابین معاملات</h2>")) throw new Error("Trading cabin must have one empty placeholder page with its title.");
-if (/<(?:input|button|select|textarea)\b/.test(tradingCabinPages[0][1])) throw new Error("Trading cabin placeholder must not include controls yet.");
+if (tradingCabinPages.length !== 1 || !tradingCabinPages[0][1].includes("<h2>کابین معاملات LBank")) throw new Error("LBank Futures trading cabin connection page is missing.");
+for (const id of ["lbankAccountName","lbankApiKey","lbankSecretKey","lbankSaveAccount","lbankAccountList","lbankPrivateTestResult"]) if (!tradingCabinPages[0][1].includes(`id="${id}"`)) throw new Error("LBank private connection control is missing: " + id);
+if (!all.includes("createLbankPrivateAccount") || !all.includes("lbankPrivateAccount.bind()")) throw new Error("LBank private account UI module is not wired.");
 if (!all.includes('function show(page){document.querySelectorAll(".page")')) throw new Error("Generic page navigation must support the trading cabin tab.");
 const mainNav = html.match(/<nav class="nav" id="nav">([\s\S]*?)<\/nav>/);
 if (!mainNav) throw new Error("Main navigation is missing.");
