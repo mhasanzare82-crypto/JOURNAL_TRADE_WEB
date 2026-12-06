@@ -293,3 +293,15 @@ if (!marketFeed.includes('S.quotes=[...(S.lbankQuotes||[]),...(S.biquoteQuotes||
 }
 if (marketSection.includes('data-market-sort="change4h"')) throw new Error("Four-hour market change must remain excluded.");
 console.log("PASS: independent BiQuote, LBank and CoinMarketCap requests, datasets, source tabs, tables, and per-source sorting.");
+
+const demoCabin = html.slice(html.indexOf('<section id="tradingCabin"'), html.indexOf('<section id="dashboard"'));
+const demoModule = moduleFiles.find(file => file.name === "demo-futures.js")?.source || "";
+if (!demoCabin.includes('id="demoCabinRoot"')) throw new Error("Web trading cabin must mount the isolated futures demo terminal.");
+for (const marker of ["demoBalanceInput","demoSetBalance","demoOrderType","demoQty","demoLeverage","demoTP","demoSL","data-demo-close","data-demo-cancel","localStorage","journalTrade.demoFutures.v1","liquidationPrice","closePosition"]) {
+  if (!demoModule.includes(marker)) throw new Error("Futures demo terminal is missing required feature: " + marker);
+}
+if (!app.includes('createDemoFutures') || !app.includes('demoFutures.bind()') || !styles.includes('.demo-layout')) {
+  throw new Error("Futures demo terminal must be initialized and styled in the web application.");
+}
+if (demoCabin.includes('id="tradeForm"')) throw new Error("The existing real-trade form must not be embedded in the demo cabin.");
+console.log("PASS: isolated web futures paper-trading cabin, user-defined demo balance, simulated orders, positions, TP/SL, and liquidation estimate.");
