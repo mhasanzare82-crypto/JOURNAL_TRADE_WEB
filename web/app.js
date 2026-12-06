@@ -18,7 +18,7 @@ const ensureMarketCategoryState=()=>normalizeMarketCategoryState(S,norm);
 const {persist,load}=createPersistence({KEY,S,num,now,ensureMarketCategoryState});
 const marketQuotes=createMarketQuotes({S,norm});
 const {quote,fresh,quoteAge}=marketQuotes;
-const demoFutures=createDemoFutures({$,quote,fresh,fmt,esc});
+const demoFutures=createDemoFutures({$,quote,fresh,fmt,esc,symbols:()=>S.lbankSymbols});
 
 const marketFeed=createMarketFeed({$,S,num,norm,now,persist,render,quote});
 const {lbankRequest,refresh,scheduleRefresh}=marketFeed;
